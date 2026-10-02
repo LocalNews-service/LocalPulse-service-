@@ -1,0 +1,38 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+# utils
+.env
+
+# Auth store (hashed passwords — local only)
+server/data/users.json
+
+/src/generated/prisma
+server/app.mjs
+server/app.mjs
+server/data/security-events.json
+
+
+.env.example
+.env.local

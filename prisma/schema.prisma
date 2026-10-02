@@ -1,0 +1,627 @@
+// LocalPulse — Neon PostgreSQL (auth, usercms, editorcms, public content)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// —— Auth ——
+
+enum Role {
+  USER
+  EDITOR
+}
+
+model User {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  name          String
+  passwordHash  String
+  role          Role     @default(USER)
+  emailVerified Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  sessions           Session[]
+  submissions        Submission[]
+  posts              Post[]              @relation("PostAuthor")
+  reviews            Submission[]        @relation("SubmissionReviewer")
+  classifieds        Classified[]        @relation("ClassifiedAuthor")
+  classifiedReviews  Classified[]        @relation("ClassifiedReviewer")
+  businesses         BusinessListing[]   @relation("BusinessAuthor")
+  businessReviews    BusinessListing[]   @relation("BusinessReviewer")
+  settings           EditorSettings?
+  notifications       Notification[]      @relation("UserNotifications")
+  triggeredNotifications Notification[]   @relation("NotificationActor")
+  moderationEvents    ModerationEvent[]   @relation("ModerationSubjectUser")
+  editorActions       ModerationEvent[]   @relation("ModerationEditor")
+  marketplaceAds      MarketplaceAd[]     @relation("MarketplaceAdOwner")
+  marketplaceFavorites MarketplaceFavorite[]
+  marketplaceSentMessages MarketplaceMessage[] @relation("MarketplaceSentMessages")
+  marketplaceReceivedMessages MarketplaceMessage[] @relation("MarketplaceReceivedMessages")
+  marketplaceGivenReviews MarketplaceReview[] @relation("MarketplaceGivenReviews")
+  marketplaceReceivedReviews MarketplaceReview[] @relation("MarketplaceReceivedReviews")
+  marketplaceReports  MarketplaceReport[]
+  marketplaceReactions MarketplaceAdReaction[]
+  marketplaceComments MarketplaceAdComment[]
+  marketplaceFollowers MarketplaceUserFollow[] @relation("MarketplaceFollowingUsers")
+  marketplaceFollowing MarketplaceUserFollow[] @relation("MarketplaceFollowerUsers")
+}
+
+
+model Session {
+  token     String   @id
+  userId    String
+  role      Role
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// —— Public content (homepage / articles) ——
+
+enum IncidentSeverity {
+  low
+  medium
+  high
+  critical
+}
+
+model Category {
+  id        String @id
+  slug      String @unique
+  label     String
+  sortOrder Int    @default(0)
+
+  posts Post[]
+}
+
+// Lokalizacje (Biłgoraj, Tereszpol…) — filtrowanie /kategoria/:slug
+
+model Locality {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  label     String
+  aliases   String[] @default([])
+  sortOrder Int      @default(0)
+
+  posts PostLocality[]
+}
+
+model PostLocality {
+  postId     String
+  localityId String
+
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  locality Locality @relation(fields: [localityId], references: [id], onDelete: Cascade)
+
+  @@id([postId, localityId])
+  @@index([localityId])
+}
+
+model Post {
+  id          String           @id @default(uuid())
+  slug        String           @unique
+  title       String
+  summary     String
+  content     String           @db.Text
+  categoryId  String
+  severity    IncidentSeverity @default(medium)
+  location    String
+  lat         Float
+  lng         Float
+  imageUrl    String?
+  isBreaking  Boolean          @default(false)
+  isLive      Boolean          @default(false)
+  views       Int              @default(0)
+  comments    Int              @default(0)
+  publishedAt DateTime         @default(now())
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  authorId     String?
+  submissionId String? @unique
+
+  category   Category       @relation(fields: [categoryId], references: [id])
+  author     User?          @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  submission Submission?    @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  timeline         PostTimeline[]
+  localities        PostLocality[]
+  notifications     Notification[]
+  moderationEvents  ModerationEvent[]
+}
+
+
+model PostTimeline {
+  id          String @id @default(uuid())
+  postId      String
+  time        String
+  description String
+  sortOrder   Int    @default(0)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+// —— User CMS (zgłoszenia) ——
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+model Submission {
+  id             String           @id @default(uuid())
+  userId         String
+  name           String
+  email          String
+  phone          String
+  locationName   String
+  lat            Float
+  lng            Float
+  description    String           @db.Text
+  occurredAt     DateTime
+  status         SubmissionStatus @default(PENDING)
+  rejectionNote  String?
+  reviewedById   String?
+  reviewedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User?             @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  images           SubmissionImage[]
+  post             Post?
+  notifications    Notification[]
+  moderationEvents ModerationEvent[]
+}
+
+
+model SubmissionImage {
+  id           String @id @default(uuid())
+  submissionId String
+  url          String
+  sortOrder    Int    @default(0)
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+// —— Editor CMS ——
+
+model EditorSettings {
+  id                   String   @id @default(uuid())
+  userId               String   @unique
+  displayName          String?
+  notifyOnSubmission   Boolean  @default(true)
+  defaultCategoryId    String?
+  emailSignature       String?  @db.Text
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// —— Portal (boczne sekcje / widgety) ——
+
+enum PortalBlockPosition {
+  LEFT
+  RIGHT
+}
+
+enum PortalBlockType {
+  NAV_LINK
+  WIDGET_WEATHER
+  WIDGET_MOST_READ
+  WIDGET_EVENTS
+  WIDGET_POLL
+  AD_BANNER
+  MAGAZINE_COVER
+}
+
+model PortalBlock {
+  id        String              @id @default(uuid())
+  position  PortalBlockPosition
+  type      PortalBlockType
+  title     String?
+  label     String
+  href      String?
+  iconKey   String?
+  payload   Json?
+  sortOrder Int                 @default(0)
+  isActive  Boolean             @default(true)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([position, sortOrder])
+}
+
+model NotificationPromptConfig {
+  id                  String   @id @default("default")
+  title               String   @default("Odblokuj powiadomienia")
+  subtitle            String   @default("Wykonaj te instrukcje, aby zezwolić na powiadomienia")
+  instructionImageUrl String?
+  fabEnabled          Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+}
+
+// —— Treści moderowane (ogłoszenia, firmy, strony informacyjne) ——
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+enum NotificationType {
+  SUBMISSION_RECEIVED
+  SUBMISSION_APPROVED
+  SUBMISSION_REJECTED
+  POST_PUBLISHED
+  CLASSIFIED_RECEIVED
+  CLASSIFIED_APPROVED
+  CLASSIFIED_REJECTED
+  BUSINESS_RECEIVED
+  BUSINESS_APPROVED
+  BUSINESS_REJECTED
+  SYSTEM
+}
+
+enum ModerationEntity {
+  SUBMISSION
+  CLASSIFIED
+  BUSINESS
+  POST
+}
+
+enum ModerationAction {
+  CREATED
+  APPROVED
+  REJECTED
+  PUBLISHED
+  UPDATED
+  FEATURED
+  PROMOTED
+}
+
+model Classified {
+  id            String           @id @default(uuid())
+  userId        String
+  title         String
+  description   String           @db.Text
+  category      String
+  price         String?
+  location      String
+  contactPhone  String?
+  contactEmail  String?
+  isFeatured    Boolean          @default(false)
+  status        ModerationStatus @default(PENDING)
+  rejectionNote String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  publishedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user     User  @relation("ClassifiedAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer         User?             @relation("ClassifiedReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  notifications    Notification[]
+  moderationEvents ModerationEvent[]
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model BusinessListing {
+  id            String           @id @default(uuid())
+  userId        String
+  name          String
+  description   String           @db.Text
+  category      String
+  address       String
+  phone         String?
+  email         String?
+  website       String?
+  isPromoted    Boolean          @default(false)
+  status        ModerationStatus @default(PENDING)
+  rejectionNote String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  publishedAt   DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  user     User  @relation("BusinessAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer         User?             @relation("BusinessReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  notifications    Notification[]
+  moderationEvents ModerationEvent[]
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+model Notification {
+  id                String           @id @default(uuid())
+  userId            String
+  actorId           String?
+  type              NotificationType @default(SYSTEM)
+  title             String
+  message           String           @db.Text
+  link              String?
+  isRead            Boolean          @default(false)
+  readAt            DateTime?
+  submissionId      String?
+  classifiedId      String?
+  businessListingId String?
+  postId            String?
+  createdAt         DateTime         @default(now())
+
+  user            User             @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+  actor           User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  submission      Submission?      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  classified      Classified?      @relation(fields: [classifiedId], references: [id], onDelete: Cascade)
+  businessListing BusinessListing? @relation(fields: [businessListingId], references: [id], onDelete: Cascade)
+  post            Post?            @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([submissionId])
+  @@index([classifiedId])
+  @@index([businessListingId])
+  @@index([postId])
+}
+
+model ModerationEvent {
+  id                String             @id @default(uuid())
+  entity            ModerationEntity
+  action            ModerationAction
+  userId            String?
+  editorId          String?
+  submissionId      String?
+  classifiedId      String?
+  businessListingId String?
+  postId            String?
+  note              String?            @db.Text
+  createdAt         DateTime           @default(now())
+
+  user            User?            @relation("ModerationSubjectUser", fields: [userId], references: [id], onDelete: SetNull)
+  editor          User?            @relation("ModerationEditor", fields: [editorId], references: [id], onDelete: SetNull)
+  submission      Submission?      @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  classified      Classified?      @relation(fields: [classifiedId], references: [id], onDelete: Cascade)
+  businessListing BusinessListing? @relation(fields: [businessListingId], references: [id], onDelete: Cascade)
+  post            Post?            @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([entity, action, createdAt])
+  @@index([userId, createdAt])
+  @@index([editorId, createdAt])
+  @@index([submissionId])
+  @@index([classifiedId])
+  @@index([businessListingId])
+  @@index([postId])
+}
+
+
+// —— Marketplace imported from Biłgorajskie ogłoszenia ——
+
+enum MarketplaceAdStatus {
+  ACTIVE
+  RESERVED
+  SOLD
+  HIDDEN
+}
+
+enum MarketplaceAdType {
+  SELL
+  BUY
+  COMMUNITY
+}
+
+enum MarketplaceProductCondition {
+  NEW
+  USED_LIKE_NEW
+  USED_GOOD
+  USED_FAIR
+  DAMAGED
+  NOT_APPLICABLE
+}
+
+enum MarketplaceReportReason {
+  SPAM
+  FRAUD
+  ILLEGAL_CONTENT
+  DUPLICATE
+}
+
+enum MarketplaceReportStatus {
+  PENDING
+  RESOLVED
+  DISMISSED
+}
+
+model MarketplaceCategory {
+  id        String          @id @default(uuid())
+  name      String          @unique
+  icon      String          @default("Tag")
+  sortOrder Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  ads MarketplaceAd[]
+
+  @@index([sortOrder])
+}
+
+model MarketplaceAd {
+  id                String                      @id @default(uuid())
+  title             String
+  description       String                      @db.Text
+  price             Decimal                     @db.Decimal(10, 2)
+  isNegotiable      Boolean                     @default(false)
+  condition         MarketplaceProductCondition @default(USED_GOOD)
+  city              String
+  lat               Float?
+  lng               Float?
+  categoryId        String
+  subcategory       String?
+  userId            String
+  type              MarketplaceAdType           @default(SELL)
+  status            MarketplaceAdStatus         @default(ACTIVE)
+  videoUrl          String?
+  pickupPersonal    Boolean                     @default(true)
+  shippingAvailable Boolean                     @default(false)
+  tags              String[]                    @default([])
+  isPromoted        Boolean                     @default(false)
+  promotedUntil     DateTime?
+  promotionPlan     String?
+  views             Int                         @default(0)
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt
+
+  category  MarketplaceCategory   @relation(fields: [categoryId], references: [id])
+  user      User                  @relation("MarketplaceAdOwner", fields: [userId], references: [id], onDelete: Cascade)
+  images    MarketplaceAdImage[]
+  favorites MarketplaceFavorite[]
+  reports   MarketplaceReport[]
+  messages  MarketplaceMessage[]
+  reactions MarketplaceAdReaction[]
+  comments  MarketplaceAdComment[]
+
+  @@index([categoryId])
+  @@index([city])
+  @@index([status])
+  @@index([type])
+  @@index([isPromoted])
+  @@index([price])
+  @@index([lat, lng])
+  @@index([userId])
+}
+
+model MarketplaceAdImage {
+  id        String @id @default(uuid())
+  adId      String
+  url       String
+  sortOrder Int    @default(0)
+
+  ad MarketplaceAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@index([adId])
+}
+
+model MarketplaceFavorite {
+  id        String   @id @default(uuid())
+  userId    String
+  adId      String
+  createdAt DateTime @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ad   MarketplaceAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, adId])
+  @@index([adId])
+}
+
+model MarketplaceMessage {
+  id         String   @id @default(uuid())
+  senderId   String
+  receiverId String
+  adId       String?
+  message    String   @db.Text
+  imageUrl   String?
+  isRead     Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  sender   User           @relation("MarketplaceSentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver User           @relation("MarketplaceReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  ad       MarketplaceAd? @relation(fields: [adId], references: [id], onDelete: SetNull)
+
+  @@index([senderId, receiverId])
+  @@index([receiverId, isRead])
+  @@index([adId])
+}
+
+model MarketplaceReview {
+  id         String   @id @default(uuid())
+  reviewerId String
+  sellerId   String
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  reviewer User @relation("MarketplaceGivenReviews", fields: [reviewerId], references: [id], onDelete: Cascade)
+  seller   User @relation("MarketplaceReceivedReviews", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([sellerId])
+  @@index([reviewerId])
+}
+
+model MarketplaceReport {
+  id        String                  @id @default(uuid())
+  userId    String
+  adId      String
+  reason    MarketplaceReportReason
+  status    MarketplaceReportStatus @default(PENDING)
+  note      String?                 @db.Text
+  createdAt DateTime                @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ad   MarketplaceAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([adId])
+}
+
+model MarketplaceAdReaction {
+  id        String   @id @default(uuid())
+  userId    String
+  adId      String
+  type      String
+  createdAt DateTime @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ad   MarketplaceAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, adId])
+  @@index([adId])
+}
+
+model MarketplaceAdComment {
+  id        String   @id @default(uuid())
+  userId    String
+  adId      String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ad   MarketplaceAd @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@index([adId])
+}
+
+model MarketplaceUserFollow {
+  id          String   @id @default(uuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("MarketplaceFollowerUsers", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("MarketplaceFollowingUsers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followingId])
+}
+
+model SitePage {
+  slug        String   @id
+  title       String
+  description String
+  sections    Json
+  isPublished Boolean  @default(true)
+  updatedAt   DateTime @updatedAt
+}
