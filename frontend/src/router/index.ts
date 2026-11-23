@@ -1,0 +1,176 @@
+import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { useAuthStore } from "@/stores/auth";
+import { getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
+
+const UserLayout = () => import("@/components/cms/UserCmsLayout.vue");
+const EditorLayout = () => import("@/components/cms/EditorCmsLayout.vue");
+const PublicLayout = () => import("@/components/layout/PublicLayout.vue");
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: "/",
+    component: PublicLayout,
+    children: [
+      { path: "", name: "home", component: () => import("@/views/public/HomeView.vue") },
+      { path: "kategoria/:slug", name: "category", component: () => import("@/views/public/CategoryView.vue") },
+      { path: "categories", name: "categories", component: () => import("@/views/public/CategoriesView.vue") },
+      { path: "sekcje", name: "sections", component: () => import("@/views/public/PortalSectionsView.vue") },
+      { path: "artykuly/:slug", name: "article", component: () => import("@/views/public/ArticleView.vue") },
+      { path: "mapa", name: "map", component: () => import("@/views/public/MapView.vue") },
+      { path: "o-nas", name: "about", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "o-nas" } },
+      { path: "redakcja", name: "editorial", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "redakcja" } },
+      { path: "reklama", name: "advertising", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "reklama" } },
+      { path: "kontakt", name: "contact", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "kontakt" } },
+      {
+        path: "polityka-prywatnosci",
+        name: "privacy",
+        component: () => import("@/views/info/InfoView.vue"),
+        props: { pageKey: "polityka-prywatnosci" },
+      },
+      {
+        path: "regulamin",
+        name: "terms",
+        component: () => import("@/views/info/InfoView.vue"),
+        props: { pageKey: "regulamin" },
+      },
+      { path: "ogloszenia", name: "classifieds-index", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: "ogloszenia/:action", name: "classifieds", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: "katalog-firm", name: "business-index", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: "katalog-firm/:action", name: "business", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: "wydarzenia", name: "highlights", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: "ads", name: "ads", component: () => import("@/views/cms/ComingSoonView.vue") },
+      {
+        path: "ads/new",
+        name: "ads-new",
+        component: () => import("@/views/cms/ComingSoonView.vue"),
+        meta: { requiresAuth: true, requiresRole: "user" },
+      },
+      { path: "ads/:id", name: "ads-detail", component: () => import("@/views/cms/ComingSoonView.vue") },
+      {
+        path: "messages",
+        name: "messages",
+        component: () => import("@/views/cms/ComingSoonView.vue"),
+        meta: { requiresAuth: true, requiresRole: "user" },
+      },
+      {
+        path: "favorites",
+        name: "favorites",
+        component: () => import("@/views/cms/ComingSoonView.vue"),
+        meta: { requiresAuth: true, requiresRole: "user" },
+      },
+      { path: "login", name: "login", component: () => import("@/views/cms/ComingSoonView.vue"), meta: { guestOnly: true } },
+      { path: "red", name: "editor-login", component: () => import("@/views/cms/ComingSoonView.vue"), meta: { guestOnly: true } },
+      {
+        path: "zglos",
+        name: "submit",
+        component: () => import("@/views/cms/ComingSoonView.vue"),
+        meta: { requiresAuth: true, requiresRole: "user" },
+      },
+      {
+        path: "moje-zgloszenia",
+        name: "my-submissions",
+        component: () => import("@/views/cms/ComingSoonView.vue"),
+        meta: { requiresAuth: true, requiresRole: "user" },
+      },
+      { path: "strona-nie-istnieje", name: "not-found-explicit", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: ":pathMatch(.*)*", name: "not-found", component: () => import("@/views/cms/ComingSoonView.vue") },
+    ],
+  },
+  {
+    path: "/user",
+    component: UserLayout,
+    meta: { requiresAuth: true, requiresRole: "user" },
+    children: [
+      { path: "", name: "user-dashboard", component: () => import("@/views/user/UserDashboardView.vue") },
+      { path: "new", name: "user-new", component: () => import("@/views/user/UserNewSubmissionView.vue") },
+      { path: "history", name: "user-history", component: () => import("@/views/user/UserHistoryView.vue") },
+      { path: "history/:id", name: "user-history-detail", component: () => import("@/views/user/UserSubmissionDetailView.vue") },
+      { path: "marketplace", name: "user-marketplace", component: () => import("@/views/user/UserMarketplaceView.vue") },
+      { path: "classifieds", name: "user-classifieds", component: () => import("@/views/user/UserClassifiedsView.vue") },
+      { path: "classifieds/new", name: "user-classifieds-new", component: () => import("@/views/user/UserClassifiedNewView.vue") },
+      { path: "business", name: "user-business", component: () => import("@/views/user/UserBusinessView.vue") },
+      { path: "business/new", name: "user-business-new", component: () => import("@/views/user/UserBusinessNewView.vue") },
+      { path: "account", name: "user-account", component: () => import("@/views/user/UserAccountView.vue") },
+    ],
+  },
+  {
+    path: "/editor",
+    component: EditorLayout,
+    meta: { requiresAuth: true, requiresRole: "editor" },
+    children: [
+      { path: "", name: "editor-dashboard", component: () => import("@/views/editor/EditorDashboardView.vue") },
+      { path: "submissions", name: "editor-submissions", component: () => import("@/views/editor/EditorSubmissionsView.vue") },
+      { path: "classifieds", name: "editor-classifieds", component: () => import("@/views/editor/EditorClassifiedsView.vue") },
+      { path: "business", name: "editor-business", component: () => import("@/views/editor/EditorBusinessView.vue") },
+      { path: "marketplace-ads", name: "editor-marketplace-ads", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      { path: "reports", name: "editor-reports", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      { path: "posts", name: "editor-posts", component: () => import("@/views/editor/EditorPostsView.vue") },
+      { path: "posts/new", name: "editor-post-new", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      { path: "posts/compose/:submissionId", name: "editor-post-compose", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      { path: "site-pages", name: "editor-site-pages", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      { path: "portal", name: "editor-portal", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      { path: "users", name: "editor-users", component: () => import("@/views/editor/EditorUsersView.vue") },
+      { path: "settings", name: "editor-settings", component: () => import("@/views/editor/EditorSettingsView.vue") },
+    ],
+  },
+  {
+    path: "/usercms/:pathMatch(.*)*",
+    name: "legacy-usercms",
+    redirect: (to) => resolveLegacyCmsPath(to.path),
+  },
+  {
+    path: "/editorcms/:pathMatch(.*)*",
+    name: "legacy-editorcms",
+    redirect: (to) => resolveLegacyCmsPath(to.path),
+  },
+  { path: "/user/", redirect: "/user" },
+  { path: "/usercms", redirect: "/user" },
+  { path: "/editorcms", redirect: "/editor" },
+  { path: "/admin/:pathMatch(.*)*", redirect: "/editor" },
+];
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes,
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash) return { el: to.hash, behavior: "smooth" };
+    return { top: 0 };
+  },
+});
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore();
+  if (!auth.isLoading && !auth.isAuthenticated && !auth.token) {
+    await auth.restore();
+  }
+
+  const requiresAuth = to.matched.some((record) => record.meta.requiresAuth);
+  const requiresRole = to.matched
+    .map((record) => record.meta.requiresRole as "user" | "editor" | undefined)
+    .filter(Boolean)
+    .pop();
+  const guestOnly = to.matched.some((record) => record.meta.guestOnly);
+
+  if (requiresAuth && !auth.isAuthenticated) {
+    return getLoginUrl({ mode: "login", redirect: to.fullPath });
+  }
+
+  if (requiresRole === "editor" && !auth.isEditor) {
+    return auth.isAuthenticated ? "/user" : getLoginUrl({ editor: true, redirect: to.fullPath });
+  }
+
+  if (guestOnly && auth.isAuthenticated) {
+    return auth.isEditor ? "/editor" : "/user";
+  }
+
+  if (to.path.startsWith("/user") && auth.isEditor) {
+    return "/editor";
+  }
+
+  if (isCmsRoute(to.path) && !auth.isAuthenticated) {
+    return getLoginUrl({ mode: "login", redirect: to.fullPath });
+  }
+
+  return true;
+});
