@@ -1,0 +1,76 @@
+// Usługa ogłoszeń lokalnych: oferty, wiadomości, opinie i zgłoszenia naruszeń.
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/localpulse/service/internal/app"
+	"github.com/localpulse/service/internal/authsvc"
+	"github.com/localpulse/service/internal/config"
+	"github.com/localpulse/service/internal/httpx"
+	"github.com/localpulse/service/internal/marketplacerepo"
+	"github.com/localpulse/service/internal/marketplacesvc"
+	"github.com/localpulse/service/internal/repo"
+)
+
+func main() {
+	cfg, err := config.Load("marketplace-service")
+	if err != nil {
+		log.Fatalf("marketplace-service: %v", err)
+	}
+
+	pool, err := app.Bootstrap(cfg)
+	if err != nil {
+		log.Fatalf("marketplace-service: %v", err)
+	}
+	defer pool.Close()
+
+	ads := marketplacerepo.New(pool.Pool)
+	handlers := marketplacesvc.NewHandlers(ads, repo.NewWorkflow(pool.Pool))
+
+	public := httpx.NewMux()
+	public.HandleFunc(http.MethodGet, "/marketplace/categories", handlers.Categories)
+	public.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.ListAds)
+	public.HandleFunc(http.MethodGet, "/marketplace/ads/autocomplete", handlers.Autocomplete)
+	public.HandleFunc(http.MethodGet, "/marketplace/ads/:id", handlers.Ad)
+
+	user := httpx.NewMux()
+	user.HandleFunc(http.MethodGet, "/marketplace/ads/mine", handlers.MyAds)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads", handlers.CreateAd)
+	user.HandleFunc(http.MethodPut, "/marketplace/ads/:id", handlers.UpdateAd)
+	user.HandleFunc(http.MethodDelete, "/marketplace/ads/:id", handlers.DeleteAd)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reserve", handlers.ReserveAd)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/promote", handlers.PromoteAd)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/favorite", handlers.ToggleFavorite)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reactions", handlers.React)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/comments", handlers.Comment)
+	user.HandleFunc(http.MethodGet, "/marketplace/favorites", handlers.Favorites)
+	user.HandleFunc(http.MethodGet, "/marketplace/messages/conversations", handlers.Conversations)
+	user.HandleFunc(http.MethodGet, "/marketplace/messages/:userId", handlers.MessagesWith)
+	user.HandleFunc(http.MethodPost, "/marketplace/messages", handlers.SendMessage)
+	user.HandleFunc(http.MethodPost, "/marketplace/reviews", handlers.CreateReview)
+	user.HandleFunc(http.MethodPost, "/marketplace/reports", handlers.CreateReport)
+	user.HandleFunc(http.MethodPost, "/marketplace/follows/:userId", handlers.Follow)
+	user.HandleFunc(http.MethodDelete, "/marketplace/follows/:userId", handlers.Unfollow)
+
+	editor := httpx.NewMux()
+	editor.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.ListAds)
+	editor.HandleFunc(http.MethodGet, "/marketplace/categories", handlers.Categories)
+	editor.HandleFunc(http.MethodPost, "/marketplace/categories", handlers.CreateCategory)
+	editor.HandleFunc(http.MethodGet, "/reports", handlers.Reports)
+	editor.HandleFunc(http.MethodPatch, "/reports/:id", handlers.UpdateReport)
+
+	mux := httpx.NewMux()
+	mux.HandleFunc(http.MethodGet, "/marketplace/reviews/seller/:sellerId", handlers.SellerReviews)
+	mux.Handle(http.MethodAny, "/editor", httpx.NewPrefix("/editor", authsvc.RequireTrustedEditor(editor)))
+	mux.Handle(http.MethodAny, "/editor/*", httpx.NewPrefix("/editor", authsvc.RequireTrustedEditor(editor)))
+	mux.Handle(http.MethodAny, "/marketplace", public)
+	mux.Handle(http.MethodAny, "/marketplace/*", public)
+	mux.Handle(http.MethodAny, "/", authsvc.RequireTrustedAuth(user))
+	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
+
+	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
+		log.Fatalf("marketplace-service: %v", err)
+	}
+}
