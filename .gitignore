@@ -24,7 +24,7 @@ dist-ssr
 *.sw?
 # utils
 .env
-
+.legacy
 # Auth store (hashed passwords — local only)
 server/data/users.json
 
