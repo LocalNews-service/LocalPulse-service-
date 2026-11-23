@@ -1,0 +1,108 @@
+// Package config wczytuje konfigurację usług z zmiennych środowiskowych.
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Config zawiera wspólną konfigurację wszystkich usług LocalPulse.
+type Config struct {
+	ServiceName    string
+	HTTPAddr       string
+	DatabaseURL    string
+	AuthServiceURL string
+	ContentURL     string
+	ModerationURL  string
+	MarketplaceURL string
+	AllowedOrigins []string
+	SessionTTL     time.Duration
+	RecaptchaKey   string
+	RecaptchaScore float64
+	OpenRouterKey  string
+	OpenRouterMdl  string
+	ReadTimeout    time.Duration
+	WriteTimeout   time.Duration
+}
+
+// Load buduje konfigurację usługi o podanej nazwie.
+func Load(serviceName string) (Config, error) {
+	cfg := Config{
+		ServiceName:    serviceName,
+		HTTPAddr:       env("HTTP_ADDR", ":8080"),
+		DatabaseURL:    env("DATABASE_URL", ""),
+		AuthServiceURL: env("AUTH_SERVICE_URL", "http://127.0.0.1:8081"),
+		ContentURL:     env("CONTENT_SERVICE_URL", "http://127.0.0.1:8082"),
+		ModerationURL:  env("MODERATION_SERVICE_URL", "http://127.0.0.1:8083"),
+		MarketplaceURL: env("MARKETPLACE_SERVICE_URL", "http://127.0.0.1:8084"),
+		AllowedOrigins: splitList(env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
+		SessionTTL:     envDuration("SESSION_TTL", 7*24*time.Hour),
+		RecaptchaKey:   env("RECAPTCHA_SECRET_KEY", ""),
+		RecaptchaScore: envFloat("RECAPTCHA_MIN_SCORE", 0.5),
+		OpenRouterKey:  env("OPENROUTER_API_KEY", ""),
+		OpenRouterMdl:  env("OPENROUTER_MODEL", "openai/gpt-4.1-mini"),
+		ReadTimeout:    envDuration("HTTP_READ_TIMEOUT", 15*time.Second),
+		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", 30*time.Second),
+	}
+
+	if err := cfg.Validate(); err != nil {
+		return Config{}, err
+	}
+	return cfg, nil
+}
+
+// Validate sprawdza, czy konfiguracja pozwala uruchomić usługę.
+func (c Config) Validate() error {
+	if strings.TrimSpace(c.ServiceName) == "" {
+		return fmt.Errorf("config: nazwa usługi jest wymagana")
+	}
+	if strings.TrimSpace(c.HTTPAddr) == "" {
+		return fmt.Errorf("config: HTTP_ADDR jest wymagany")
+	}
+	return nil
+}
+
+func env(key, fallback string) string {
+	if value, ok := os.LookupEnv(key); ok && strings.TrimSpace(value) != "" {
+		return strings.TrimSpace(value)
+	}
+	return fallback
+}
+
+func envDuration(key string, fallback time.Duration) time.Duration {
+	value, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	parsed, err := time.ParseDuration(strings.TrimSpace(value))
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+func envFloat(key string, fallback float64) float64 {
+	value, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+func splitList(value string) []string {
+	parts := strings.Split(value, ",")
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
+}
