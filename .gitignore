@@ -25,6 +25,7 @@ dist-ssr
 # utils
 .env
 .legacy
+
 # Auth store (hashed passwords — local only)
 server/data/users.json
 
@@ -36,3 +37,4 @@ server/data/security-events.json
 
 .env.example
 .env.local
+TASK.md
