@@ -2,12 +2,17 @@ package marketplacerepo
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/localpulse/service/internal/model"
 )
 
-// ToggleFavorite dodaje lub usuwa ogłoszenie z obserwowanych.
+const (
+	conversationLimit  = 50
+	defaultCommentLimit = 50
+)
+
 func (r *Repo) ToggleFavorite(ctx context.Context, userID, adID string) (bool, error) {
 	tag, err := r.pool.Exec(ctx, `DELETE FROM "MarketplaceFavorite" WHERE "userId" = $1 AND "adId" = $2`, userID, adID)
 	if err != nil {
@@ -23,14 +28,12 @@ func (r *Repo) ToggleFavorite(ctx context.Context, userID, adID string) (bool, e
 	return true, nil
 }
 
-// Favorites zwraca obserwowane ogłoszenia użytkownika.
 func (r *Repo) Favorites(ctx context.Context, userID string) ([]model.MarketplaceAd, error) {
 	return r.scanAds(ctx, adSelect+`
 		WHERE a.id IN (SELECT "adId" FROM "MarketplaceFavorite" WHERE "userId" = $1)
 		ORDER BY a."createdAt" DESC`, userID)
 }
 
-// SendMessage zapisuje wiadomość.
 func (r *Repo) SendMessage(ctx context.Context, senderID, receiverID string, adID *string, message string, imageURL *string) (model.MarketplaceMessage, error) {
 	var id string
 	var createdAt time.Time
@@ -41,6 +44,7 @@ func (r *Repo) SendMessage(ctx context.Context, senderID, receiverID string, adI
 	if err != nil {
 		return model.MarketplaceMessage{}, err
 	}
+
 	sender, err := r.user(ctx, senderID)
 	if err != nil {
 		return model.MarketplaceMessage{}, err
@@ -49,13 +53,13 @@ func (r *Repo) SendMessage(ctx context.Context, senderID, receiverID string, adI
 	if err != nil {
 		return model.MarketplaceMessage{}, err
 	}
+
 	return model.MarketplaceMessage{
 		ID: id, Message: message, ImageURL: imageURL, CreatedAt: createdAt.UTC().Format(time.RFC3339),
 		Sender: sender, Receiver: receiver, AdID: adID,
 	}, nil
 }
 
-// MessagesWith zwraca rozmowę z użytkownikiem i oznacza ją jako przeczytaną.
 func (r *Repo) MessagesWith(ctx context.Context, userID, otherID string) ([]model.MarketplaceMessage, error) {
 	if _, err := r.pool.Exec(ctx, `
 		UPDATE "MarketplaceMessage" SET "isRead" = true
@@ -96,7 +100,6 @@ func (r *Repo) MessagesWith(ctx context.Context, userID, otherID string) ([]mode
 	return messages, rows.Err()
 }
 
-// Conversations zwraca skróty rozmów użytkownika.
 func (r *Repo) Conversations(ctx context.Context, userID string) ([]model.MarketplaceConversation, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT DISTINCT ON (other.id) other.id, other.name, other.email, other.role::text, other."createdAt",
@@ -110,7 +113,7 @@ func (r *Repo) Conversations(ctx context.Context, userID string) ([]model.Market
 	}
 	defer rows.Close()
 
-	conversations := make([]model.MarketplaceConversation, 0, 16)
+	conversations := make([]model.MarketplaceConversation, 0, conversationLimit)
 	for rows.Next() {
 		var conversation model.MarketplaceConversation
 		var otherID, otherName, otherEmail, otherRole string
@@ -132,7 +135,6 @@ func (r *Repo) Conversations(ctx context.Context, userID string) ([]model.Market
 	return conversations, rows.Err()
 }
 
-// SellerReviews zwraca opinie o sprzedawcy.
 func (r *Repo) SellerReviews(ctx context.Context, sellerID string) (model.MarketplaceSellerReviews, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT rv.id, rv.rating, rv.comment, rv."createdAt",
@@ -171,7 +173,6 @@ func (r *Repo) SellerReviews(ctx context.Context, sellerID string) (model.Market
 	return model.MarketplaceSellerReviews{Average: average, Data: reviews}, nil
 }
 
-// CreateReview dodaje opinię o sprzedawcy.
 func (r *Repo) CreateReview(ctx context.Context, reviewerID, sellerID string, rating int, comment *string) (model.MarketplaceReview, error) {
 	var id string
 	var createdAt time.Time
@@ -182,6 +183,7 @@ func (r *Repo) CreateReview(ctx context.Context, reviewerID, sellerID string, ra
 	if err != nil {
 		return model.MarketplaceReview{}, err
 	}
+
 	reviewer, err := r.user(ctx, reviewerID)
 	if err != nil {
 		return model.MarketplaceReview{}, err
@@ -192,7 +194,6 @@ func (r *Repo) CreateReview(ctx context.Context, reviewerID, sellerID string, ra
 	}, nil
 }
 
-// CreateReport zapisuje zgłoszenie naruszenia.
 func (r *Repo) CreateReport(ctx context.Context, userID, adID, reason string, note *string) (string, string, error) {
 	var id, status string
 	err := r.pool.QueryRow(ctx, `
@@ -202,7 +203,6 @@ func (r *Repo) CreateReport(ctx context.Context, userID, adID, reason string, no
 	return id, status, err
 }
 
-// Reports zwraca zgłoszenia naruszeń dla redakcji.
 func (r *Repo) Reports(ctx context.Context) ([]model.MarketplaceReport, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT rp.id, rp.reason::text, rp.status::text, rp.note, rp."createdAt",
@@ -235,7 +235,6 @@ func (r *Repo) Reports(ctx context.Context) ([]model.MarketplaceReport, error) {
 	return reports, rows.Err()
 }
 
-// UpdateReport zmienia status zgłoszenia i opcjonalnie ukrywa ogłoszenie.
 func (r *Repo) UpdateReport(ctx context.Context, id, status string, hideAd bool) (string, error) {
 	var adID *string
 	err := r.pool.QueryRow(ctx, `
@@ -245,14 +244,14 @@ func (r *Repo) UpdateReport(ctx context.Context, id, status string, hideAd bool)
 		return "", err
 	}
 	if hideAd && adID != nil {
-		if _, err := r.pool.Exec(ctx, `UPDATE "MarketplaceAd" SET status = 'HIDDEN', "updatedAt" = now() WHERE id = $1`, *adID); err != nil {
+		if _, err := r.pool.Exec(ctx, `
+			UPDATE "MarketplaceAd" SET status = 'HIDDEN', "updatedAt" = now() WHERE id = $1`, *adID); err != nil {
 			return "", err
 		}
 	}
 	return status, nil
 }
 
-// React zapisuje reakcję na ogłoszenie.
 func (r *Repo) React(ctx context.Context, userID, adID, reactionType string) error {
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO "MarketplaceAdReaction" (id, "userId", "adId", type)
@@ -261,7 +260,6 @@ func (r *Repo) React(ctx context.Context, userID, adID, reactionType string) err
 	return err
 }
 
-// Comment dodaje komentarz do ogłoszenia.
 func (r *Repo) Comment(ctx context.Context, userID, adID, content string) (model.MarketplaceComment, error) {
 	var id string
 	var createdAt time.Time
@@ -271,6 +269,7 @@ func (r *Repo) Comment(ctx context.Context, userID, adID, content string) (model
 	if err != nil {
 		return model.MarketplaceComment{}, err
 	}
+
 	user, err := r.user(ctx, userID)
 	if err != nil {
 		return model.MarketplaceComment{}, err
@@ -278,8 +277,11 @@ func (r *Repo) Comment(ctx context.Context, userID, adID, content string) (model
 	return model.MarketplaceComment{ID: id, Content: content, CreatedAt: createdAt.UTC().Format(time.RFC3339), User: user}, nil
 }
 
-// Comments zwraca komentarze ogłoszenia.
 func (r *Repo) Comments(ctx context.Context, adID string, limit int) ([]model.MarketplaceComment, error) {
+	if limit <= 0 {
+		limit = defaultCommentLimit
+	}
+
 	rows, err := r.pool.Query(ctx, `
 		SELECT cm.id, cm.content, cm."createdAt", u.id, u.name, u.email, u.role::text, u."createdAt"
 		FROM "MarketplaceAdComment" cm JOIN "User" u ON u.id = cm."userId"
@@ -305,7 +307,6 @@ func (r *Repo) Comments(ctx context.Context, adID string, limit int) ([]model.Ma
 	return comments, rows.Err()
 }
 
-// Follow zapisuje obserwację użytkownika.
 func (r *Repo) Follow(ctx context.Context, followerID, followingID string) error {
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO "MarketplaceUserFollow" (id, "followerId", "followingId")
@@ -314,28 +315,28 @@ func (r *Repo) Follow(ctx context.Context, followerID, followingID string) error
 	return err
 }
 
-// Unfollow usuwa obserwację.
 func (r *Repo) Unfollow(ctx context.Context, followerID, followingID string) error {
 	_, err := r.pool.Exec(ctx, `
 		DELETE FROM "MarketplaceUserFollow" WHERE "followerId" = $1 AND "followingId" = $2`, followerID, followingID)
 	return err
 }
 
-// Autocomplete zwraca podpowiedzi wyszukiwania.
+const maxSuggestions = 10
+
 func (r *Repo) Autocomplete(ctx context.Context, query string) ([]string, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT title, city, tags FROM "MarketplaceAd"
 		WHERE status = 'ACTIVE' AND (title ILIKE '%' || $1 || '%' OR city ILIKE '%' || $1 || '%' OR $2 = ANY(tags))
-		LIMIT 10`, query, "#"+query)
+		LIMIT $3`, query, "#"+strings.ToLower(query), maxSuggestions)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	seen := make(map[string]struct{}, 20)
-	suggestions := make([]string, 0, 10)
+	seen := make(map[string]struct{}, maxSuggestions*2)
+	suggestions := make([]string, 0, maxSuggestions)
 	add := func(value string) {
-		if value == "" || len(suggestions) >= 10 {
+		if value == "" || len(suggestions) >= maxSuggestions {
 			return
 		}
 		if _, ok := seen[value]; ok {
@@ -344,6 +345,7 @@ func (r *Repo) Autocomplete(ctx context.Context, query string) ([]string, error)
 		seen[value] = struct{}{}
 		suggestions = append(suggestions, value)
 	}
+
 	for rows.Next() {
 		var title, city string
 		var tags []string
@@ -367,15 +369,4 @@ func (r *Repo) user(ctx context.Context, id string) (*model.MarketplaceUser, err
 		return nil, err
 	}
 	return buildUser(id, name, email, role, createdAt), nil
-}
-
-func buildUser(id, name, email, role string, createdAt time.Time) *model.MarketplaceUser {
-	clientRole := "user"
-	if role == "EDITOR" {
-		clientRole = "editor"
-	}
-	return &model.MarketplaceUser{
-		ID: id, Name: name, Email: email, Role: clientRole,
-		CreatedAt: createdAt.UTC().Format(time.RFC3339),
-	}
 }

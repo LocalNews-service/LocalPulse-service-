@@ -8,8 +8,114 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/localpulse/service/internal/model"
 )
+
+var ErrNotFound = errors.New("marketplace: rekord nie istnieje")
+
+const (
+	defaultCategoryName = "Społeczność"
+	defaultLimit        = 60
+	maxImages           = 10
+)
+
+type Repo struct {
+	pool *pgxpool.Pool
+}
+
+func New(pool *pgxpool.Pool) *Repo {
+	return &Repo{pool: pool}
+}
+
+var DefaultCategories = [][2]string{
+	{"Elektronika", "Smartphone"},
+	{"Motoryzacja", "Car"},
+	{"Dom i ogród", "Home"},
+	{"Sport i hobby", "Bike"},
+	{"Moda", "Shirt"},
+	{"Dla dzieci", "Baby"},
+	{"Nieruchomości", "Building"},
+	{"Praca i usługi", "Briefcase"},
+	{"Zaginione i znalezione", "Search"},
+	{"Wymiana", "Repeat"},
+	{"Społeczność", "Users"},
+	{"Oddam za darmo", "Gift"},
+}
+
+func (r *Repo) EnsureCategories(ctx context.Context) error {
+	for index, entry := range DefaultCategories {
+		if _, err := r.pool.Exec(ctx, `
+			INSERT INTO "MarketplaceCategory" (id, name, icon, "sortOrder", "updatedAt")
+			VALUES (gen_random_uuid(), $1, $2, $3, now())
+			ON CONFLICT (name) DO NOTHING`, entry[0], entry[1], index); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *Repo) Categories(ctx context.Context) ([]model.MarketplaceCategory, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT c.id, c.name, c.icon,
+			(SELECT count(*) FROM "MarketplaceAd" a WHERE a."categoryId" = c.id AND a.status = 'ACTIVE')
+		FROM "MarketplaceCategory" c ORDER BY c."sortOrder" ASC, c.name ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	categories := make([]model.MarketplaceCategory, 0, 16)
+	for rows.Next() {
+		var category model.MarketplaceCategory
+		if err := rows.Scan(&category.ID, &category.Name, &category.Icon, &category.AdsCount); err != nil {
+			return nil, err
+		}
+		categories = append(categories, category)
+	}
+	return categories, rows.Err()
+}
+
+func (r *Repo) CreateCategory(ctx context.Context, name, icon string) (model.MarketplaceCategory, error) {
+	var category model.MarketplaceCategory
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO "MarketplaceCategory" (id, name, icon, "sortOrder", "updatedAt")
+		VALUES (gen_random_uuid(), $1, $2, 999, now())
+		RETURNING id, name, icon`, name, icon).Scan(&category.ID, &category.Name, &category.Icon)
+	if err != nil {
+		return model.MarketplaceCategory{}, err
+	}
+	return category, nil
+}
+
+func (r *Repo) ResolveCategory(ctx context.Context, categoryID, categoryName string) (string, error) {
+	if categoryID != "" {
+		var id string
+		err := r.pool.QueryRow(ctx, `SELECT id FROM "MarketplaceCategory" WHERE id = $1`, categoryID).Scan(&id)
+		if err == nil {
+			return id, nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
+	}
+
+	name := strings.TrimSpace(categoryName)
+	if name == "" {
+		name = defaultCategoryName
+	}
+
+	var id string
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO "MarketplaceCategory" (id, name, icon, "sortOrder", "updatedAt")
+		VALUES (gen_random_uuid(), $1, 'Tag', 999, now())
+		ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+		RETURNING id`, name).Scan(&id)
+	if err != nil {
+		return "", err
+	}
+	return id, nil
+}
 
 const adSelect = `
 	SELECT a.id, a.title, a.description, a.price, a."isNegotiable", a.condition::text, a.city, a.lat, a.lng,
@@ -27,7 +133,6 @@ const adSelect = `
 	JOIN "MarketplaceCategory" c ON c.id = a."categoryId"
 	JOIN "User" u ON u.id = a."userId"`
 
-// Filters opisuje filtry listy ogłoszeń.
 type Filters struct {
 	Status      string
 	Type        string
@@ -47,7 +152,6 @@ type Filters struct {
 	OwnerUserID string
 }
 
-// List zwraca stronę ogłoszeń wraz z liczbą wszystkich wyników.
 func (r *Repo) List(ctx context.Context, filters Filters) ([]model.MarketplaceAd, int, error) {
 	conditions := make([]string, 0, 10)
 	args := make([]any, 0, 12)
@@ -57,11 +161,12 @@ func (r *Repo) List(ctx context.Context, filters Filters) ([]model.MarketplaceAd
 		conditions = append(conditions, fmt.Sprintf(format, len(args)))
 	}
 
-	if filters.OwnerUserID != "" {
+	switch {
+	case filters.OwnerUserID != "":
 		add(`a."userId" = $%d`, filters.OwnerUserID)
-	} else if filters.Status != "" {
+	case filters.Status != "":
 		add(`a.status = $%d::"MarketplaceAdStatus"`, filters.Status)
-	} else {
+	default:
 		conditions = append(conditions, `a.status IN ('ACTIVE', 'RESERVED', 'SOLD')`)
 	}
 	if filters.Type != "" {
@@ -117,7 +222,7 @@ func (r *Repo) List(ctx context.Context, filters Filters) ([]model.MarketplaceAd
 
 	limit := filters.Limit
 	if limit <= 0 {
-		limit = 60
+		limit = defaultLimit
 	}
 	args = append(args, limit, filters.Offset)
 	query := adSelect + where + order + fmt.Sprintf(` LIMIT $%d OFFSET $%d`, len(args)-1, len(args))
@@ -127,29 +232,23 @@ func (r *Repo) List(ctx context.Context, filters Filters) ([]model.MarketplaceAd
 		return nil, 0, err
 	}
 
-	if filters.UserLat != nil && filters.UserLng != nil {
-		for index := range ads {
-			if ads[index].Lat == nil || ads[index].Lng == nil {
-				continue
-			}
-			distance := model.DistanceTo(*filters.UserLat, *filters.UserLng, *ads[index].Lat, *ads[index].Lng)
-			ads[index].DistanceKm = &distance
-		}
-		if filters.Radius != nil {
-			filtered := ads[:0]
-			for _, ad := range ads {
-				if ad.DistanceKm == nil || *ad.DistanceKm <= *filters.Radius {
-					filtered = append(filtered, ad)
-				}
-			}
-			ads = filtered
-		}
-	}
-
+	applyDistance(ads, filters)
 	return ads, total, nil
 }
 
-// ByID zwraca ogłoszenie po identyfikatorze.
+func applyDistance(ads []model.MarketplaceAd, filters Filters) {
+	if filters.UserLat == nil || filters.UserLng == nil {
+		return
+	}
+	for index := range ads {
+		if ads[index].Lat == nil || ads[index].Lng == nil {
+			continue
+		}
+		distance := model.DistanceTo(*filters.UserLat, *filters.UserLng, *ads[index].Lat, *ads[index].Lng)
+		ads[index].DistanceKm = &distance
+	}
+}
+
 func (r *Repo) ByID(ctx context.Context, id string) (model.MarketplaceAd, error) {
 	ads, err := r.scanAds(ctx, adSelect+` WHERE a.id = $1`, id)
 	if err != nil {
@@ -161,23 +260,17 @@ func (r *Repo) ByID(ctx context.Context, id string) (model.MarketplaceAd, error)
 	return ads[0], nil
 }
 
-// Similar zwraca podobne ogłoszenia z tej samej kategorii.
 func (r *Repo) Similar(ctx context.Context, adID, categoryID string, limit int) ([]model.MarketplaceAd, error) {
 	return r.scanAds(ctx, adSelect+`
 		WHERE a.id <> $1 AND a."categoryId" = $2 AND a.status = 'ACTIVE'
 		ORDER BY a."isPromoted" DESC, a."createdAt" DESC LIMIT $3`, adID, categoryID, limit)
 }
 
-// IncrementViews zwiększa licznik odsłon.
 func (r *Repo) IncrementViews(ctx context.Context, id string) error {
-	_, err := r.pool.Exec(ctx, `UPDATE "MarketplaceAd" SET views = views + 1, "updatedAt" now() WHERE id = $1`, id)
-	if err != nil {
-		_, err = r.pool.Exec(ctx, `UPDATE "MarketplaceAd" SET views = views + 1 WHERE id = $1`, id)
-	}
+	_, err := r.pool.Exec(ctx, `UPDATE "MarketplaceAd" SET views = views + 1, "updatedAt" = now() WHERE id = $1`, id)
 	return err
 }
 
-// CreateInput to dane nowego ogłoszenia.
 type CreateInput struct {
 	UserID            string
 	Title             string
@@ -201,7 +294,6 @@ type CreateInput struct {
 	Images            []string
 }
 
-// Create zapisuje ogłoszenie.
 func (r *Repo) Create(ctx context.Context, input CreateInput) (model.MarketplaceAd, error) {
 	var id string
 	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
@@ -218,7 +310,7 @@ func (r *Repo) Create(ctx context.Context, input CreateInput) (model.Marketplace
 			input.IsPromoted, input.PromotionPlan, input.PromotedUntil).Scan(&id); err != nil {
 			return err
 		}
-		return r.replaceImages(ctx, tx, id, input.Images)
+		return replaceImages(ctx, tx, id, input.Images)
 	})
 	if err != nil {
 		return model.MarketplaceAd{}, err
@@ -226,7 +318,6 @@ func (r *Repo) Create(ctx context.Context, input CreateInput) (model.Marketplace
 	return r.ByID(ctx, id)
 }
 
-// UpdateInput to dane aktualizacji ogłoszenia.
 type UpdateInput struct {
 	Title             *string
 	Description       *string
@@ -249,7 +340,6 @@ type UpdateInput struct {
 	ReplaceImages     bool
 }
 
-// Update aktualizuje ogłoszenie.
 func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.MarketplaceAd, error) {
 	sets := make([]string, 0, 16)
 	args := make([]any, 0, 20)
@@ -259,6 +349,11 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 		args = append(args, value)
 		sets = append(sets, fmt.Sprintf("%s = $%d", column, len(args)))
 	}
+	addEnum := func(column, enumType string, value any) {
+		args = append(args, value)
+		sets = append(sets, fmt.Sprintf(`%s = $%d::%q`, column, len(args), enumType))
+	}
+
 	if input.Title != nil {
 		add("title", *input.Title)
 	}
@@ -272,8 +367,7 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 		add(`"isNegotiable"`, *input.IsNegotiable)
 	}
 	if input.Condition != nil {
-		args = append(args, *input.Condition)
-		sets = append(sets, fmt.Sprintf(`condition = $%d::"MarketplaceProductCondition"`, len(args)))
+		addEnum("condition", "MarketplaceProductCondition", *input.Condition)
 	}
 	if input.City != nil {
 		add("city", *input.City)
@@ -291,12 +385,10 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 		add("subcategory", *input.Subcategory)
 	}
 	if input.Type != nil {
-		args = append(args, *input.Type)
-		sets = append(sets, fmt.Sprintf(`type = $%d::"MarketplaceAdType"`, len(args)))
+		addEnum("type", "MarketplaceAdType", *input.Type)
 	}
 	if input.Status != nil {
-		args = append(args, *input.Status)
-		sets = append(sets, fmt.Sprintf(`status = $%d::"MarketplaceAdStatus"`, len(args)))
+		addEnum("status", "MarketplaceAdStatus", *input.Status)
 	}
 	if input.VideoURL != nil {
 		add(`"videoUrl"`, *input.VideoURL)
@@ -313,7 +405,6 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 	if input.IsPromoted != nil {
 		add(`"isPromoted"`, *input.IsPromoted)
 	}
-
 	sets = append(sets, `"updatedAt" = now()`)
 
 	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
@@ -325,7 +416,7 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 			return ErrNotFound
 		}
 		if input.ReplaceImages {
-			return r.replaceImages(ctx, tx, id, input.Images)
+			return replaceImages(ctx, tx, id, input.Images)
 		}
 		return nil
 	})
@@ -335,7 +426,6 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 	return r.ByID(ctx, id)
 }
 
-// Delete usuwa ogłoszenie.
 func (r *Repo) Delete(ctx context.Context, id string) error {
 	tag, err := r.pool.Exec(ctx, `DELETE FROM "MarketplaceAd" WHERE id = $1`, id)
 	if err != nil {
@@ -347,9 +437,9 @@ func (r *Repo) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// SetStatus zmienia status ogłoszenia.
 func (r *Repo) SetStatus(ctx context.Context, id, status string) (model.MarketplaceAd, error) {
-	tag, err := r.pool.Exec(ctx, `UPDATE "MarketplaceAd" SET status = $2::"MarketplaceAdStatus", "updatedAt" = now() WHERE id = $1`, id, status)
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE "MarketplaceAd" SET status = $2::"MarketplaceAdStatus", "updatedAt" = now() WHERE id = $1`, id, status)
 	if err != nil {
 		return model.MarketplaceAd{}, err
 	}
@@ -359,7 +449,6 @@ func (r *Repo) SetStatus(ctx context.Context, id, status string) (model.Marketpl
 	return r.ByID(ctx, id)
 }
 
-// SetPromotion oznacza ogłoszenie jako promowane.
 func (r *Repo) SetPromotion(ctx context.Context, id, plan string, until time.Time) (model.MarketplaceAd, error) {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE "MarketplaceAd" SET "isPromoted" = true, "promotionPlan" = $2, "promotedUntil" = $3, "updatedAt" = now()
@@ -373,12 +462,12 @@ func (r *Repo) SetPromotion(ctx context.Context, id, plan string, until time.Tim
 	return r.ByID(ctx, id)
 }
 
-func (r *Repo) replaceImages(ctx context.Context, tx pgx.Tx, adID string, images []string) error {
+func replaceImages(ctx context.Context, tx pgx.Tx, adID string, images []string) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM "MarketplaceAdImage" WHERE "adId" = $1`, adID); err != nil {
 		return err
 	}
 	for index, url := range images {
-		if index >= 10 {
+		if index >= maxImages {
 			break
 		}
 		if _, err := tx.Exec(ctx, `
@@ -399,86 +488,107 @@ func (r *Repo) scanAds(ctx context.Context, query string, args ...any) ([]model.
 
 	ads := make([]model.MarketplaceAd, 0, 32)
 	for rows.Next() {
-		var ad model.MarketplaceAd
-		var price float64
-		var categoryID, categoryName, categoryIcon string
-		var userID, userName, userEmail, userRole string
-		var userCreated time.Time
-		var promotedUntil *time.Time
-		var createdAt, updatedAt time.Time
-		if err := rows.Scan(&ad.ID, &ad.Title, &ad.Description, &price, &ad.IsNegotiable, &ad.Condition,
-			&ad.City, &ad.Lat, &ad.Lng, &ad.CategoryID, &ad.Subcategory, &ad.UserID, &ad.Type, &ad.Status,
-			&ad.VideoURL, &ad.PickupPersonal, &ad.ShippingAvailable, &ad.Tags, &ad.IsPromoted,
-			&promotedUntil, &ad.PromotionPlan, &ad.Views, &createdAt, &updatedAt,
-			&categoryID, &categoryName, &categoryIcon,
-			&userID, &userName, &userEmail, &userRole, &userCreated,
-			&ad.Counts.Favorites, &ad.Counts.Messages, &ad.Counts.Reactions, &ad.Counts.Comments, &ad.Counts.Reports); err != nil {
-			return nil, err
-		}
-
-		ad.Price = price
-		ad.IsNegotiableSnake = ad.IsNegotiable
-		ad.CategoryIDSnake = ad.CategoryID
-		ad.UserIDSnake = ad.UserID
-		ad.VideoURLSnake = ad.VideoURL
-		ad.PickupSnake = ad.PickupPersonal
-		ad.ShippingSnake = ad.ShippingAvailable
-		ad.IsPromotedSnake = ad.IsPromoted
-		ad.PromotionPlanSnake = ad.PromotionPlan
-		ad.CreatedAt = createdAt.UTC().Format(time.RFC3339)
-		ad.CreatedAtSnake = ad.CreatedAt
-		updated := updatedAt.UTC().Format(time.RFC3339)
-		ad.UpdatedAt = &updated
-		ad.UpdatedAtSnake = ad.UpdatedAt
-		if promotedUntil != nil {
-			formatted := promotedUntil.UTC().Format(time.RFC3339)
-			ad.PromotedUntil = &formatted
-			ad.PromotedUntilSnake = ad.PromotedUntil
-		}
-		if ad.Tags == nil {
-			ad.Tags = []string{}
-		}
-
-		ad.Category = &model.MarketplaceCategory{ID: categoryID, Name: categoryName, Icon: categoryIcon}
-		role := "user"
-		if userRole == "EDITOR" {
-			role = "editor"
-		}
-		ad.User = &model.MarketplaceUser{
-			ID: userID, Name: userName, Email: userEmail, Role: role,
-			CreatedAt: userCreated.UTC().Format(time.RFC3339),
-		}
-
-		images, err := r.images(ctx, ad.ID)
+		ad, err := r.scanAd(rows)
 		if err != nil {
 			return nil, err
 		}
-		ad.Images = images
 		ads = append(ads, ad)
 	}
-	return ads, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return r.attachImages(ctx, ads)
 }
 
-func (r *Repo) images(ctx context.Context, adID string) ([]model.MarketplaceImage, error) {
+func (r *Repo) scanAd(rows pgx.Rows) (model.MarketplaceAd, error) {
+	var ad model.MarketplaceAd
+	var price float64
+	var categoryID, categoryName, categoryIcon string
+	var userID, userName, userEmail, userRole string
+	var userCreated time.Time
+	var promotedUntil *time.Time
+	var createdAt, updatedAt time.Time
+
+	if err := rows.Scan(&ad.ID, &ad.Title, &ad.Description, &price, &ad.IsNegotiable, &ad.Condition,
+		&ad.City, &ad.Lat, &ad.Lng, &ad.CategoryID, &ad.Subcategory, &ad.UserID, &ad.Type, &ad.Status,
+		&ad.VideoURL, &ad.PickupPersonal, &ad.ShippingAvailable, &ad.Tags, &ad.IsPromoted,
+		&promotedUntil, &ad.PromotionPlan, &ad.Views, &createdAt, &updatedAt,
+		&categoryID, &categoryName, &categoryIcon,
+		&userID, &userName, &userEmail, &userRole, &userCreated,
+		&ad.Counts.Favorites, &ad.Counts.Messages, &ad.Counts.Reactions, &ad.Counts.Comments, &ad.Counts.Reports); err != nil {
+		return model.MarketplaceAd{}, err
+	}
+
+	ad.Price = price
+	ad.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+	updated := updatedAt.UTC().Format(time.RFC3339)
+	ad.UpdatedAt = &updated
+	if promotedUntil != nil {
+		formatted := promotedUntil.UTC().Format(time.RFC3339)
+		ad.PromotedUntil = &formatted
+	}
+	if ad.Tags == nil {
+		ad.Tags = []string{}
+	}
+	ad.Category = &model.MarketplaceCategory{ID: categoryID, Name: categoryName, Icon: categoryIcon}
+	ad.User = &model.MarketplaceUser{
+		ID: userID, Name: userName, Email: userEmail, Role: clientRole(userRole),
+		CreatedAt: userCreated.UTC().Format(time.RFC3339),
+	}
+	return ad, nil
+}
+
+func (r *Repo) attachImages(ctx context.Context, ads []model.MarketplaceAd) ([]model.MarketplaceAd, error) {
+	if len(ads) == 0 {
+		return ads, nil
+	}
+
+	ids := make([]string, 0, len(ads))
+	for _, ad := range ads {
+		ids = append(ids, ad.ID)
+	}
+
+	images, err := r.images(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for index := range ads {
+		ads[index].Images = images[ads[index].ID]
+	}
+	return ads, nil
+}
+
+func (r *Repo) images(ctx context.Context, adIDs []string) (map[string][]model.MarketplaceImage, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, url, "sortOrder" FROM "MarketplaceAdImage" WHERE "adId" = $1 ORDER BY "sortOrder" ASC`, adID)
+		SELECT "adId", id, url, "sortOrder" FROM "MarketplaceAdImage"
+		WHERE "adId" = ANY($1) ORDER BY "sortOrder" ASC`, adIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	images := make([]model.MarketplaceImage, 0, 4)
+	images := make(map[string][]model.MarketplaceImage, len(adIDs))
 	for rows.Next() {
+		var adID string
 		var image model.MarketplaceImage
-		if err := rows.Scan(&image.ID, &image.URL, &image.SortOrder); err != nil {
+		if err := rows.Scan(&adID, &image.ID, &image.URL, &image.SortOrder); err != nil {
 			return nil, err
 		}
-		images = append(images, image)
+		images[adID] = append(images[adID], image)
 	}
 	return images, rows.Err()
 }
 
-// ErrNoRows zwraca informację o braku wyniku.
-func ErrNoRows(err error) bool {
-	return errors.Is(err, pgx.ErrNoRows)
+func clientRole(role string) string {
+	if role == "EDITOR" {
+		return "editor"
+	}
+	return "user"
+}
+
+func buildUser(id, name, email, role string, createdAt time.Time) *model.MarketplaceUser {
+	return &model.MarketplaceUser{
+		ID: id, Name: name, Email: email, Role: clientRole(role),
+		CreatedAt: createdAt.UTC().Format(time.RFC3339),
+	}
 }
