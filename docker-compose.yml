@@ -27,6 +27,8 @@ services:
     environment:
       HTTP_ADDR: ":8080"
       DATABASE_URL: ${DATABASE_URL:-postgres://localpulse:localpulse@postgres:5432/localpulse?sslmode=disable}
+      MIGRATIONS_DIR: /app/migrations
+      SEED_DATA: ${SEED_DATA:-true}
       SESSION_TTL: ${SESSION_TTL:-168h}
       RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
       RECAPTCHA_MIN_SCORE: ${RECAPTCHA_MIN_SCORE:-0.5}

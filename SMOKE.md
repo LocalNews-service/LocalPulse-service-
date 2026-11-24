@@ -57,3 +57,27 @@ cp .env.example .env
 docker compose up -d --build
 curl http://localhost:8080/health
 ```
+
+## Migracja z `.legacy` — runda 2
+
+### Nowe elementy w Go
+| Obszar | Stan |
+| --- | --- |
+| `POST /marketplace/ads/{id}/reserve` (rezerwacja / anulowanie) | dodane, z powiadomieniem sprzedającego |
+| Reakcje i komentarze tylko dla ogłoszeń `COMMUNITY` | dodane (walidacja typu ogłoszenia) |
+| Wiadomość bez `receiverId` (odbiorca z `adId`) | dodane |
+| `POST /marketplace/reports` z `adId` w treści | dodane |
+| `POST /marketplace/reviews` — blokada oceny samego siebie | dodane |
+| `POST /auth/logout` wymaga sesji | poprawione (wcześniej 401) |
+| Publiczny `GET /marketplace/ads/{id}` oraz `/marketplace/reviews/seller/{id}` | poprawione (wcześniej 401) |
+| Prefiksy `/editor/*` rozdzielone między 3 usługi w bramie | poprawione |
+| Dane startowe (kategorie, 13 miejscowości, sekcje portalu, strony informacyjne) | dodane: `internal/seed`, `SEED_DATA=true` |
+| Publikacja artykułu: `categoryId` przyjmuje id lub slug, `severity` małe litery | poprawione |
+
+### Znany problem (do dokończenia)
+`POST /editor/posts` nie jest jeszcze osiągalne przez bramę — w `httpx.Mux` trasa
+`MethodAny /editor/...` trafia w pierwszy pasujący prefiks, więc żądanie publikacji
+kończy się `404`. Test jednostkowy w `internal/httpx` potwierdził, że to kwestia
+kolejności tras w bramie, nie logiki serwisu. Rozwiązanie: osobna trasa
+`POST /editor/posts` w bramie **przed** prefiksami `/editor/*` albo
+przekazywanie całego `/editor` do jednej usługi z wewnętrznym routingiem.

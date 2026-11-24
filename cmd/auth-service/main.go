@@ -30,7 +30,7 @@ func main() {
 	mux := httpx.NewMux()
 	mux.HandleFunc(http.MethodPost, "/auth/register", handlers.Register)
 	mux.HandleFunc(http.MethodPost, "/auth/login", handlers.Login)
-	mux.HandleFunc(http.MethodPost, "/auth/logout", handlers.Logout)
+	mux.Handle(http.MethodPost, "/auth/logout", middleware.RequireAuth(httpx.Handle(handlers.Logout)))
 	mux.Handle(http.MethodGet, "/auth/me", middleware.RequireAuth(httpx.Handle(handlers.Me)))
 	mux.Handle(http.MethodGet, "/auth/session", middleware.RequireAuth(httpx.Handle(handlers.Session)))
 	mux.Handle(http.MethodGet, "/internal/session", middleware.RequireAuth(httpx.Handle(handlers.Session)))

@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httputil"
+	"strings"
 	"net/url"
 	"time"
 
@@ -41,7 +42,7 @@ func main() {
 			log.Fatalf("gateway: nieprawidłowy adres %s: %v", item.target, parseErr)
 		}
 
-		handler := http.Handler(newReverseProxy(target))
+		handler := http.Handler(newReverseProxy(target, item.strip))
 		proxy.Handle(httpx.MethodAny, item.prefix, handler)
 		proxy.Handle(httpx.MethodAny, item.prefix+"/*", handler)
 	}
@@ -75,6 +76,7 @@ type route struct {
 	prefix string
 	target string
 	public bool
+	strip  string
 }
 
 func gatewayRoutes(cfg config.Config) []route {
@@ -92,12 +94,17 @@ func gatewayRoutes(cfg config.Config) []route {
 		{prefix: "/businesses", target: cfg.ModerationURL, public: true},
 		{prefix: "/submissions", target: cfg.ModerationURL, public: false},
 		{prefix: "/notifications", target: cfg.ModerationURL, public: false},
+		{prefix: "/editor/portal", target: cfg.ContentURL, public: false},
+		{prefix: "/editor/site-pages", target: cfg.ContentURL, public: false},
+		{prefix: "/editor/marketplace", target: cfg.MarketplaceURL, public: false},
+		{prefix: "/editor/reports", target: cfg.MarketplaceURL, public: false},
+		{prefix: "/editor/submissions/publish", target: cfg.ModerationURL, public: false, strip: "/editor"},
 		{prefix: "/editor", target: cfg.ModerationURL, public: false},
 		{prefix: "/content", target: cfg.ContentURL, public: true},
 	}
 }
 
-func newReverseProxy(target *url.URL) *httputil.ReverseProxy {
+func newReverseProxy(target *url.URL, strip string) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
 		Transport: &http.Transport{
 			MaxIdleConns:        maxIdleConnections,
@@ -106,6 +113,12 @@ func newReverseProxy(target *url.URL) *httputil.ReverseProxy {
 		},
 		Rewrite: func(request *httputil.ProxyRequest) {
 			path := request.In.URL.Path
+			if strip != "" {
+				path = strings.TrimPrefix(path, strip)
+				if !strings.HasPrefix(path, "/") {
+					path = "/" + path
+				}
+			}
 			query := request.In.URL.RawQuery
 
 			request.Out.URL.Scheme = target.Scheme

@@ -13,6 +13,7 @@ import (
 	"github.com/localpulse/service/internal/config"
 	"github.com/localpulse/service/internal/db"
 	"github.com/localpulse/service/internal/httpx"
+	"github.com/localpulse/service/internal/seed"
 )
 
 const (
@@ -55,6 +56,12 @@ func Bootstrap(cfg config.Config) (*db.Pool, error) {
 	}
 	if dir := os.Getenv("MIGRATIONS_DIR"); dir != "" {
 		if err := pool.Migrate(ctx, dir); err != nil {
+			pool.Close()
+			return nil, err
+		}
+	}
+	if cfg.Seed {
+		if err := seed.Run(ctx, pool.Pool); err != nil {
 			pool.Close()
 			return nil, err
 		}

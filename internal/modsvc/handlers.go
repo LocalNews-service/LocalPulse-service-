@@ -48,7 +48,7 @@ func NewHandlers(
 const (
 	dateLayout       = "2006-01-02"
 	timeLayout       = "15:04"
-	defaultSeverity  = "LOW"
+	defaultSeverity  = "low"
 	publishedStatus  = "PUBLISHED"
 	draftSummarySize  = 160
 	notificationLimit = 50
@@ -399,9 +399,9 @@ func (h *Handlers) PublishPost(w http.ResponseWriter, r *http.Request) error {
 }
 
 func severityOr(severity string) string {
-	value := strings.ToUpper(strings.TrimSpace(severity))
+	value := strings.ToLower(strings.TrimSpace(severity))
 	switch value {
-	case "LOW", "MEDIUM", "HIGH", "CRITICAL":
+	case "low", "medium", "high", "critical":
 		return value
 	default:
 		return defaultSeverity

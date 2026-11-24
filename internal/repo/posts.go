@@ -45,12 +45,17 @@ func (r *Posts) Create(ctx context.Context, input CreatePostInput) (string, erro
 
 	var postID string
 	err = withTx(ctx, r.pool, func(tx pgx.Tx) error {
+		var categoryID string
+		if err := tx.QueryRow(ctx, `
+			SELECT id FROM "Category" WHERE id = $1 OR slug = $1 LIMIT 1`, input.CategoryID).Scan(&categoryID); err != nil {
+			return err
+		}
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO "Post" (id, slug, title, summary, content, "categoryId", severity, location, lat, lng,
 				"imageUrl", "isBreaking", "isLive", "authorId", "submissionId", "updatedAt")
 			VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6::"IncidentSeverity", $7, $8, $9, $10, $11, $12, $13, $14, now())
 			RETURNING id`,
-			slug, input.Title, input.Summary, input.Content, input.CategoryID, input.Severity,
+			slug, input.Title, input.Summary, input.Content, categoryID, input.Severity,
 			input.Location, input.Lat, input.Lng, input.ImageURL, input.IsBreaking, input.IsLive,
 			input.AuthorID, input.SubmissionID).Scan(&postID); err != nil {
 			return err

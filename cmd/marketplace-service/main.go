@@ -13,6 +13,8 @@ import (
 	"github.com/localpulse/service/internal/repo"
 )
 
+var marketplaceEditorPrefixes = []string{"/editor/marketplace", "/editor/reports"}
+
 func main() {
 	cfg, err := config.Load("marketplace-service")
 	if err != nil {
@@ -42,6 +44,7 @@ func main() {
 	user.HandleFunc(http.MethodPut, "/marketplace/ads/:id", handlers.UpdateAd)
 	user.HandleFunc(http.MethodDelete, "/marketplace/ads/:id", handlers.DeleteAd)
 	user.HandleFunc(http.MethodPatch, "/marketplace/ads/:id/status", handlers.SetStatus)
+	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reserve", handlers.Reserve)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/promote", handlers.Promote)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/favorite", handlers.ToggleFavorite)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reactions", handlers.React)
@@ -52,6 +55,7 @@ func main() {
 	user.HandleFunc(http.MethodGet, "/marketplace/messages/:userId", handlers.MessagesWith)
 	user.HandleFunc(http.MethodPost, "/marketplace/messages", handlers.SendMessage)
 	user.HandleFunc(http.MethodPost, "/marketplace/reviews", handlers.CreateReview)
+	user.HandleFunc(http.MethodPost, "/marketplace/reports", handlers.CreateReport)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reports", handlers.CreateReport)
 	user.HandleFunc(http.MethodPost, "/marketplace/follows/:userId", handlers.Follow)
 	user.HandleFunc(http.MethodDelete, "/marketplace/follows/:userId", handlers.Unfollow)
@@ -65,21 +69,27 @@ func main() {
 
 	mux := httpx.NewMux()
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
-	mux.Handle(httpx.MethodAny, "/editor", editorHandler)
-	mux.Handle(httpx.MethodAny, "/editor/*", editorHandler)
+	for _, prefix := range marketplaceEditorPrefixes {
+		mux.Handle(httpx.MethodAny, prefix, editorHandler)
+		mux.Handle(httpx.MethodAny, prefix+"/*", editorHandler)
+	}
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
 	userHandler := authsvc.RequireTrustedAuth(user)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.PublicAds)
+	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id", handlers.Ad)
+	mux.HandleFunc(http.MethodPost, "/marketplace/ads/:id/views", handlers.IncrementViews)
+	mux.HandleFunc(http.MethodGet, "/marketplace/reviews/seller/:id", handlers.SellerReviews)
 	mux.Handle(httpx.MethodAny, "/marketplace/ads/mine", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/ads/*", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/favorites", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/messages", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/messages/*", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/reviews", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/reports", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/follows/*", userHandler)
-	mux.Handle(http.MethodGet, "/marketplace/categories", public)
-	mux.Handle(http.MethodGet, "/marketplace/ads/autocomplete", public)
+	mux.Handle(httpx.MethodAny, "/marketplace", public)
+	mux.Handle(httpx.MethodAny, "/marketplace/*", public)
 
 	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
 	trusted := authsvc.TrustedPrincipal(sessions)(mux)

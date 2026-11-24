@@ -30,6 +30,7 @@ const (
 	commentLimit     = 50
 	autocompleteLen  = 10
 	defaultPlan      = "BASIC_7D"
+	communityAdType  = "COMMUNITY"
 )
 
 func (h *Handlers) Categories(w http.ResponseWriter, r *http.Request) error {
@@ -620,6 +621,9 @@ func (h *Handlers) CreateReview(w http.ResponseWriter, r *http.Request) error {
 	}
 	if strings.TrimSpace(payload.SellerID) == "" {
 		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "sellerId", Message: "Sprzedawca jest wymagany"})
+	}
+	if payload.SellerID == principal.UserID {
+		return httpx.NewError(http.StatusBadRequest, "INVALID_SELLER", "Nieprawidłowy sprzedawca")
 	}
 
 	review, err := h.repo.CreateReview(r.Context(), principal.UserID, payload.SellerID, payload.Rating, payload.Comment)

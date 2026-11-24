@@ -69,14 +69,15 @@ func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if m.hasPath(requestSegments) {
+	if m.hasPath(r) {
 		WriteError(w, NewError(http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Metoda niedozwolona"))
 		return
 	}
 	WriteError(w, NotFound("Nie znaleziono zasobu"))
 }
 
-func (m *Mux) hasPath(requestSegments []string) bool {
+func (m *Mux) hasPath(r *http.Request) bool {
+	requestSegments := splitPath(r.URL.Path)
 	for _, route := range m.routes {
 		if _, ok := matchRoute(route, requestSegments); ok {
 			return true

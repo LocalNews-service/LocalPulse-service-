@@ -24,6 +24,7 @@ type Config struct {
 	OpenRouterMdl  string
 	ReadTimeout    time.Duration
 	WriteTimeout   time.Duration
+	Seed           bool
 }
 
 const (
@@ -51,6 +52,7 @@ func Load(serviceName string) (Config, error) {
 		OpenRouterMdl:  env("OPENROUTER_MODEL", defaultOpenRouter),
 		ReadTimeout:    envDuration("HTTP_READ_TIMEOUT", defaultReadTimeout),
 		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", defaultWriteTimeout),
+		Seed:           envBool("SEED_DATA", false),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -94,6 +96,18 @@ func envFloat(key string, fallback float64) float64 {
 		return fallback
 	}
 	parsed, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+func envBool(key string, fallback bool) bool {
+	value, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	parsed, err := strconv.ParseBool(strings.TrimSpace(value))
 	if err != nil {
 		return fallback
 	}

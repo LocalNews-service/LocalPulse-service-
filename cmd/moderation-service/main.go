@@ -12,6 +12,16 @@ import (
 	"github.com/localpulse/service/internal/repo"
 )
 
+var moderationEditorPrefixes = []string{
+	"/editor/overview",
+	"/editor/users",
+	"/editor/settings",
+	"/editor/submissions",
+	"/editor/classifieds",
+	"/editor/businesses",
+	"/editor/posts",
+}
+
 func main() {
 	cfg, err := config.Load("moderation-service")
 	if err != nil {
@@ -62,12 +72,14 @@ func main() {
 	editor.HandleFunc(http.MethodGet, "/businesses", handlers.EditorBusinesses)
 	editor.HandleFunc(http.MethodPost, "/businesses/:id/review", handlers.ReviewBusiness)
 	editor.HandleFunc(http.MethodPatch, "/businesses/:id", handlers.PromoteBusiness)
-	editor.HandleFunc(http.MethodPost, "/posts", handlers.PublishPost)
+	editor.HandleFunc(http.MethodPost, "/publish", handlers.PublishPost)
 
 	mux := httpx.NewMux()
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
-	mux.Handle(httpx.MethodAny, "/editor", editorHandler)
-	mux.Handle(httpx.MethodAny, "/editor/*", editorHandler)
+	for _, prefix := range moderationEditorPrefixes {
+		mux.Handle(httpx.MethodAny, prefix, editorHandler)
+		mux.Handle(httpx.MethodAny, prefix+"/*", editorHandler)
+	}
 	mux.HandleFunc(http.MethodGet, "/classifieds", handlers.PublicClassifieds)
 	mux.HandleFunc(http.MethodGet, "/businesses", handlers.PublicBusinesses)
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))

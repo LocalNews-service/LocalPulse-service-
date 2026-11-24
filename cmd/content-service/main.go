@@ -13,6 +13,8 @@ import (
 	"github.com/localpulse/service/internal/repo"
 )
 
+var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages"}
+
 func main() {
 	cfg, err := config.Load("content-service")
 	if err != nil {
@@ -54,8 +56,10 @@ func main() {
 	editor.HandleFunc(http.MethodPut, "/site-pages/:slug", handlers.UpsertSitePage)
 
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
-	mux.Handle(httpx.MethodAny, "/editor", editorHandler)
-	mux.Handle(httpx.MethodAny, "/editor/*", editorHandler)
+	for _, prefix := range contentEditorPrefixes {
+		mux.Handle(httpx.MethodAny, prefix, editorHandler)
+		mux.Handle(httpx.MethodAny, prefix+"/*", editorHandler)
+	}
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
 	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
