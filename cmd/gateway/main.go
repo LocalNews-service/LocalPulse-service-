@@ -50,10 +50,11 @@ func main() {
 }
 
 type route struct {
-	prefix  string
-	target  string
-	rewrite string
-	exclude []string
+	prefix     string
+	target     string
+	rewrite    string
+	rewriteMap map[string]string
+	exclude    []string
 }
 
 type upstreamRoute struct {
@@ -76,7 +77,7 @@ func newUpstreamRouter(routes []route) *upstreamRouter {
 		}
 		prepared = append(prepared, upstreamRoute{
 			prefix:      item.prefix,
-			proxy:       newReverseProxy(target, item.rewrite),
+			proxy:       newReverseProxy(target, item.rewrite, item.rewriteMap),
 			excludes:    item.exclude,
 			specificity: len(strings.Trim(item.prefix, "/")),
 		})
@@ -138,7 +139,14 @@ func gatewayRoutes(cfg config.Config) []route {
 		{prefix: "/editor/site-pages", target: cfg.ContentURL},
 		{prefix: "/editor/marketplace", target: cfg.MarketplaceURL},
 		{prefix: "/editor/reports", target: cfg.MarketplaceURL},
-		{prefix: "/editor/posts", target: cfg.ModerationURL, rewrite: "/editor/submissions/publish"},
+		{
+			prefix:  "/editor/posts",
+			target:  cfg.ModerationURL,
+			rewrite: "/editor/submissions/publish",
+			rewriteMap: map[string]string{
+				"/editor/posts/submissions/": "/editor/submissions/",
+			},
+		},
 		{
 			prefix:  "/editor",
 			target:  cfg.ModerationURL,
@@ -148,7 +156,7 @@ func gatewayRoutes(cfg config.Config) []route {
 	}
 }
 
-func newReverseProxy(target *url.URL, rewrite string) *httputil.ReverseProxy {
+func newReverseProxy(target *url.URL, rewrite string, routeRewrite map[string]string) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
 		Transport: &http.Transport{
 			MaxIdleConns:        maxIdleConnections,
@@ -158,7 +166,7 @@ func newReverseProxy(target *url.URL, rewrite string) *httputil.ReverseProxy {
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.Out.URL.Scheme = target.Scheme
 			request.Out.URL.Host = target.Host
-			request.Out.URL.Path = rewritePath(request.In.URL.Path, rewrite)
+			request.Out.URL.Path = rewritePath(request.In.URL.Path, rewrite, routeRewrite)
 			request.Out.URL.RawPath = ""
 			request.Out.URL.RawQuery = request.In.URL.RawQuery
 			request.Out.Host = target.Host
@@ -173,7 +181,12 @@ func newReverseProxy(target *url.URL, rewrite string) *httputil.ReverseProxy {
 	}
 }
 
-func rewritePath(path, rewrite string) string {
+func rewritePath(path, rewrite string, rewriteMap map[string]string) string {
+	for prefix, replacement := range rewriteMap {
+		if strings.HasPrefix(path, prefix) {
+			return replacement + strings.TrimPrefix(path, prefix)
+		}
+	}
 	if rewrite == "" {
 		return path
 	}
