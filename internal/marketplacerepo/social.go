@@ -103,7 +103,9 @@ func (r *Repo) MessagesWith(ctx context.Context, userID, otherID string) ([]mode
 func (r *Repo) Conversations(ctx context.Context, userID string) ([]model.MarketplaceConversation, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT DISTINCT ON (other.id) other.id, other.name, other.email, other.role::text, other."createdAt",
-			m.message, m."createdAt", m."adId"
+			m.message, m."createdAt", m."adId",
+			(SELECT count(*) FROM "MarketplaceMessage" um
+				WHERE um."senderId" = other.id AND um."receiverId" = $1 AND um."isRead" = false)
 		FROM "MarketplaceMessage" m
 		JOIN "User" other ON other.id = CASE WHEN m."senderId" = $1 THEN m."receiverId" ELSE m."senderId" END
 		WHERE m."senderId" = $1 OR m."receiverId" = $1
@@ -120,7 +122,7 @@ func (r *Repo) Conversations(ctx context.Context, userID string) ([]model.Market
 		var otherCreated, createdAt time.Time
 		var adID *string
 		if err := rows.Scan(&otherID, &otherName, &otherEmail, &otherRole, &otherCreated,
-			&conversation.LastMessage, &createdAt, &adID); err != nil {
+			&conversation.LastMessage, &createdAt, &adID, &conversation.UnreadCount); err != nil {
 			return nil, err
 		}
 		conversation.UserID = otherID

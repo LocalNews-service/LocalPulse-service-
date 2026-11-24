@@ -132,10 +132,11 @@ type MarketplaceMessage struct {
 }
 
 type MarketplaceConversation struct {
-	UserID      string           `json:"-"`
+	UserID      string           `json:"userId"`
 	User        *MarketplaceUser `json:"user"`
 	LastMessage string           `json:"lastMessage"`
 	CreatedAt   string           `json:"createdAt"`
+	UnreadCount int              `json:"unreadCount"`
 	Ad          *MarketplaceAd   `json:"ad"`
 }
 
