@@ -2,7 +2,8 @@ package repo
 
 import (
 	"context"
-	"fmt"
+	"errors"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -10,17 +11,14 @@ import (
 	"github.com/localpulse/service/internal/model"
 )
 
-// Posts to repozytorium zapisu artykułów redakcji.
 type Posts struct {
 	pool *pgxpool.Pool
 }
 
-// NewPosts tworzy repozytorium artykułów.
 func NewPosts(pool *pgxpool.Pool) *Posts {
 	return &Posts{pool: pool}
 }
 
-// CreatePostInput to dane nowego artykułu.
 type CreatePostInput struct {
 	AuthorID     string
 	SubmissionID *string
@@ -39,7 +37,6 @@ type CreatePostInput struct {
 	LocalitySlug []string
 }
 
-// Create zapisuje artykuł wraz z osią czasu i miejscowościami.
 func (r *Posts) Create(ctx context.Context, input CreatePostInput) (string, error) {
 	slug, err := r.uniqueSlug(ctx, input.Title)
 	if err != nil {
@@ -84,7 +81,6 @@ func (r *Posts) Create(ctx context.Context, input CreatePostInput) (string, erro
 	return postID, nil
 }
 
-// TagLocalities dopisuje miejscowości wykryte w treści artykułu.
 func (r *Posts) TagLocalities(ctx context.Context, postID string, localities []model.Locality, text string) error {
 	matched := DetectLocalities(text, localities)
 	if len(matched) == 0 {
@@ -92,46 +88,50 @@ func (r *Posts) TagLocalities(ctx context.Context, postID string, localities []m
 	}
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO "PostLocality" ("postId", "localityId")
-		SELECT $1, unnest($2::uuid[])
+		SELECT $1, unnest($2::text[])
 		ON CONFLICT DO NOTHING`, postID, matched)
 	return err
 }
 
-// DetectLocalities zwraca identyfikatory miejscowości występujących w tekście.
 func DetectLocalities(text string, localities []model.Locality) []string {
-	haystack := slugify(text)
+	haystack := Slugify(text)
 	if haystack == "" {
 		return nil
 	}
 
-	sorted := make([]model.Locality, len(localities))
-	copy(sorted, localities)
-	for i := 0; i < len(sorted); i++ {
-		for j := i + 1; j < len(sorted); j++ {
-			if localityWeight(sorted[j]) > localityWeight(sorted[i]) {
-				sorted[i], sorted[j] = sorted[j], sorted[i]
-			}
-		}
-	}
+	ordered := make([]model.Locality, len(localities))
+	copy(ordered, localities)
+	sortByWeight(ordered)
 
 	matched := make([]string, 0, 4)
 	seen := make(map[string]struct{}, 4)
-	for _, locality := range sorted {
-		needles := append([]string{locality.Slug, slugify(locality.Label)}, slugifyAll(locality.Aliases)...)
-		for _, needle := range needles {
-			if len(needle) < 3 {
-				continue
-			}
-			if strings.Contains(haystack, needle) {
-				if _, ok := seen[locality.ID]; !ok {
-					seen[locality.ID] = struct{}{}
-					matched = append(matched, locality.ID)
-				}
-				break
+	for _, locality := range ordered {
+		needles := append([]string{locality.Slug, Slugify(locality.Label)}, slugifyAll(locality.Aliases)...)
+		if containsAnyNeedle(haystack, needles) {
+			if _, ok := seen[locality.ID]; !ok {
+				seen[locality.ID] = struct{}{}
+				matched = append(matched, locality.ID)
 			}
 		}
 	}
 	return matched
+}
+
+func sortByWeight(localities []model.Locality) {
+	for i := 1; i < len(localities); i++ {
+		for j := i; j > 0 && localityWeight(localities[j]) > localityWeight(localities[j-1]); j-- {
+			localities[j], localities[j-1] = localities[j-1], localities[j]
+		}
+	}
+}
+
+func containsAnyNeedle(haystack string, needles []string) bool {
+	for _, needle := range needles {
+		if len(needle) >= 3 && strings.Contains(haystack, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func localityWeight(locality model.Locality) int {
@@ -150,18 +150,23 @@ func localityWeight(locality model.Locality) int {
 func slugifyAll(values []string) []string {
 	result := make([]string, 0, len(values))
 	for _, value := range values {
-		result = append(result, slugify(value))
+		result = append(result, Slugify(value))
 	}
 	return result
 }
 
+const (
+	maxSlugLength   = 120
+	maxSlugAttempts = 500
+)
+
 func (r *Posts) uniqueSlug(ctx context.Context, title string) (string, error) {
-	base := slugify(title)
+	base := Slugify(title)
 	if base == "" {
 		base = "wpis"
 	}
 	candidate := base
-	for index := 2; index <= 500; index++ {
+	for index := 2; index <= maxSlugAttempts; index++ {
 		var exists bool
 		if err := r.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM "Post" WHERE slug = $1)`, candidate).Scan(&exists); err != nil {
 			return "", err
@@ -169,16 +174,17 @@ func (r *Posts) uniqueSlug(ctx context.Context, title string) (string, error) {
 		if !exists {
 			return candidate, nil
 		}
-		candidate = fmt.Sprintf("%s-%d", base, index)
+		candidate = base + "-" + strconv.Itoa(index)
 	}
-	return "", fmt.Errorf("repo: nie udało się wygenerować unikalnego slug")
+	return "", errors.New("repo: nie udało się wygenerować unikalnego slug")
 }
 
-func slugify(text string) string {
-	replacer := strings.NewReplacer(
-		"ą", "a", "ć", "c", "ę", "e", "ł", "l", "ń", "n", "ó", "o", "ś", "s", "ź", "z", "ż", "z",
-	)
-	normalized := replacer.Replace(strings.ToLower(text))
+var slugReplacer = strings.NewReplacer(
+	"ą", "a", "ć", "c", "ę", "e", "ł", "l", "ń", "n", "ó", "o", "ś", "s", "ź", "z", "ż", "z",
+)
+
+func Slugify(text string) string {
+	normalized := slugReplacer.Replace(strings.ToLower(text))
 	var builder strings.Builder
 	previousDash := false
 	for _, char := range normalized {
@@ -194,8 +200,8 @@ func slugify(text string) string {
 		}
 	}
 	result := strings.Trim(builder.String(), "-")
-	if len(result) > 120 {
-		result = result[:120]
+	if len(result) > maxSlugLength {
+		result = result[:maxSlugLength]
 	}
 	return result
 }

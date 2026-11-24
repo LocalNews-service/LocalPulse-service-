@@ -4,19 +4,17 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/localpulse/service/internal/model"
 )
 
-// Workflow zapisuje zdarzenia moderacji i powiadomienia.
 type Workflow struct {
 	pool *pgxpool.Pool
 }
 
-// NewWorkflow tworzy repozytorium workflow.
 func NewWorkflow(pool *pgxpool.Pool) *Workflow {
 	return &Workflow{pool: pool}
 }
 
-// ModerationEvent opisuje zdarzenie moderacji do zapisania.
 type ModerationEvent struct {
 	Entity            string
 	Action            string
@@ -29,7 +27,6 @@ type ModerationEvent struct {
 	Note              *string
 }
 
-// Record zapisuje zdarzenie moderacji.
 func (r *Workflow) Record(ctx context.Context, event ModerationEvent) error {
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO "ModerationEvent"
@@ -40,49 +37,50 @@ func (r *Workflow) Record(ctx context.Context, event ModerationEvent) error {
 	return err
 }
 
-// Notification opisuje powiadomienie do zapisania.
-type Notification struct {
-	UserID            string
-	ActorID           *string
-	Type              string
-	Title             string
-	Message           string
-	Link              *string
-	SubmissionID      *string
-	ClassifiedID      *string
-	BusinessListingID *string
-	PostID            *string
+const insertNotification = `
+	INSERT INTO "Notification"
+		(id, "userId", "actorId", type, title, message, link, "submissionId", "classifiedId", "businessListingId", "postId")`
+
+type Notifier struct {
+	pool *pgxpool.Pool
 }
 
-// Notify zapisuje powiadomienie dla użytkownika.
-func (r *Workflow) Notify(ctx context.Context, notification Notification) error {
-	if notification.UserID == "" {
-		return nil
+func NewNotifier(pool *pgxpool.Pool) *Notifier {
+	return &Notifier{pool: pool}
+}
+
+func (r *Notifier) Notify(ctx context.Context, userID string, payload model.NotificationPayload) (string, error) {
+	if userID == "" {
+		return "", nil
 	}
-	actorID := notification.ActorID
-	if actorID != nil && *actorID == notification.UserID {
+	actorID := payload.ActorID
+	if actorID != nil && *actorID == userID {
 		actorID = nil
 	}
 
-	_, err := r.pool.Exec(ctx, `
-		INSERT INTO "Notification"
-			(id, "userId", "actorId", type, title, message, link, "submissionId", "classifiedId", "businessListingId", "postId")
-		VALUES (gen_random_uuid(), $1, $2, $3::"NotificationType", $4, $5, $6, $7, $8, $9, $10)`,
-		notification.UserID, actorID, notification.Type, notification.Title, notification.Message, notification.Link,
-		notification.SubmissionID, notification.ClassifiedID, notification.BusinessListingID, notification.PostID)
-	return err
+	var id string
+	err := r.pool.QueryRow(ctx, insertNotification+`
+		VALUES (gen_random_uuid(), $1, $2, $3::"NotificationType", $4, $5, $6, $7, $8, $9, $10)
+		RETURNING id`,
+		userID, actorID, payload.Type, payload.Title, payload.Message, payload.Link,
+		payload.Refs.SubmissionID, payload.Refs.ClassifiedID, payload.Refs.BusinessListingID, payload.Refs.PostID).
+		Scan(&id)
+	if err != nil {
+		return "", err
+	}
+	return id, nil
 }
 
-// NotifyEditors wysyła powiadomienie do redaktorów z włączonymi alertami.
-func (r *Workflow) NotifyEditors(ctx context.Context, notification Notification) error {
-	_, err := r.pool.Exec(ctx, `
-		INSERT INTO "Notification"
-			(id, "userId", "actorId", type, title, message, link, "submissionId", "classifiedId", "businessListingId", "postId")
+func (r *Notifier) NotifyEditors(ctx context.Context, payload model.NotificationPayload) (int64, error) {
+	tag, err := r.pool.Exec(ctx, insertNotification+`
 		SELECT gen_random_uuid(), u.id, $1, $2::"NotificationType", $3, $4, $5, $6, $7, $8, $9
 		FROM "User" u
 		LEFT JOIN "EditorSettings" s ON s."userId" = u.id
 		WHERE u.role = 'EDITOR' AND COALESCE(s."notifyOnSubmission", true) = true`,
-		notification.ActorID, notification.Type, notification.Title, notification.Message, notification.Link,
-		notification.SubmissionID, notification.ClassifiedID, notification.BusinessListingID, notification.PostID)
-	return err
+		payload.ActorID, payload.Type, payload.Title, payload.Message, payload.Link,
+		payload.Refs.SubmissionID, payload.Refs.ClassifiedID, payload.Refs.BusinessListingID, payload.Refs.PostID)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

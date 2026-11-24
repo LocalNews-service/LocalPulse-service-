@@ -10,12 +10,10 @@ import (
 	"github.com/localpulse/service/internal/model"
 )
 
-// Notifications to repozytorium powiadomień użytkownika.
 type Notifications struct {
 	pool *pgxpool.Pool
 }
 
-// NewNotifications tworzy repozytorium powiadomień.
 func NewNotifications(pool *pgxpool.Pool) *Notifications {
 	return &Notifications{pool: pool}
 }
@@ -26,7 +24,6 @@ const notificationSelect = `
 		n."submissionId", n."classifiedId", n."businessListingId", n."postId"
 	FROM "Notification" n LEFT JOIN "User" a ON a.id = n."actorId"`
 
-// List zwraca powiadomienia użytkownika oraz liczbę nieprzeczytanych.
 func (r *Notifications) List(ctx context.Context, userID string, unreadOnly bool, limit int) (model.NotificationList, error) {
 	query := notificationSelect + ` WHERE n."userId" = $1`
 	if unreadOnly {
@@ -53,13 +50,13 @@ func (r *Notifications) List(ctx context.Context, userID string, unreadOnly bool
 	}
 
 	var unread int
-	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM "Notification" WHERE "userId" = $1 AND "isRead" = false`, userID).Scan(&unread); err != nil {
+	if err := r.pool.QueryRow(ctx, `
+		SELECT count(*) FROM "Notification" WHERE "userId" = $1 AND "isRead" = false`, userID).Scan(&unread); err != nil {
 		return model.NotificationList{}, err
 	}
 	return model.NotificationList{UnreadCount: unread, Items: items}, nil
 }
 
-// MarkRead oznacza powiadomienie jako przeczytane.
 func (r *Notifications) MarkRead(ctx context.Context, userID, id string) (model.Notification, error) {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE "Notification" SET "isRead" = true, "readAt" = now()
@@ -82,7 +79,6 @@ func (r *Notifications) MarkRead(ctx context.Context, userID, id string) (model.
 	return scanNotification(rows)
 }
 
-// MarkAllRead oznacza wszystkie powiadomienia jako przeczytane.
 func (r *Notifications) MarkAllRead(ctx context.Context, userID string) error {
 	_, err := r.pool.Exec(ctx, `
 		UPDATE "Notification" SET "isRead" = true, "readAt" = now()
@@ -108,11 +104,7 @@ func scanNotification(row rowScanner) (model.Notification, error) {
 	}
 	item.ReadAt = readAt
 	if actorID != nil {
-		role := "user"
-		if actorRole != nil && *actorRole == "EDITOR" {
-			role = "editor"
-		}
-		item.Actor = &model.NotificationActor{ID: *actorID, Name: deref(actorName), Role: role}
+		item.Actor = &model.NotificationActor{ID: *actorID, Name: deref(actorName), Role: clientRole(actorRole)}
 	}
 	return item, nil
 }

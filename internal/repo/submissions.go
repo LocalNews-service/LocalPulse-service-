@@ -10,24 +10,23 @@ import (
 	"github.com/localpulse/service/internal/model"
 )
 
-// Submissions to repozytorium zgłoszeń zdarzeń.
+const maxSubmissionImages = 5
+
 type Submissions struct {
 	pool *pgxpool.Pool
 }
 
-// NewSubmissions tworzy repozytorium zgłoszeń.
 func NewSubmissions(pool *pgxpool.Pool) *Submissions {
 	return &Submissions{pool: pool}
 }
 
 const submissionSelect = `
 	SELECT s.id, s.status::text, s."occurredAt", s."locationName", s.description,
-		s.name, s.email, s.phone, s.lat, s.lng, COALESCE(s."rejectionNote", ''),
+		s.name, s.email, s.phone, s.lat, s.lng, s."rejectionNote",
 		s."userId", s."createdAt", p.slug
 	FROM "Submission" s
 	LEFT JOIN "Post" p ON p."submissionId" = s.id`
 
-// CreateInput to dane nowego zgłoszenia.
 type CreateInput struct {
 	UserID       string
 	Name         string
@@ -41,7 +40,6 @@ type CreateInput struct {
 	Images       []string
 }
 
-// Create zapisuje zgłoszenie wraz ze zdjęciami.
 func (r *Submissions) Create(ctx context.Context, input CreateInput) (model.Submission, error) {
 	var submissionID string
 	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
@@ -55,8 +53,8 @@ func (r *Submissions) Create(ctx context.Context, input CreateInput) (model.Subm
 		}
 
 		images := input.Images
-		if len(images) > 5 {
-			images = images[:5]
+		if len(images) > maxSubmissionImages {
+			images = images[:maxSubmissionImages]
 		}
 		for index, url := range images {
 			if _, err := tx.Exec(ctx, `
@@ -73,7 +71,6 @@ func (r *Submissions) Create(ctx context.Context, input CreateInput) (model.Subm
 	return r.ByID(ctx, submissionID)
 }
 
-// ByID zwraca zgłoszenie po identyfikatorze.
 func (r *Submissions) ByID(ctx context.Context, id string) (model.Submission, error) {
 	submissions, err := r.scan(ctx, submissionSelect+` WHERE s.id = $1`, id)
 	if err != nil {
@@ -85,12 +82,10 @@ func (r *Submissions) ByID(ctx context.Context, id string) (model.Submission, er
 	return submissions[0], nil
 }
 
-// ByUser zwraca zgłoszenia użytkownika.
 func (r *Submissions) ByUser(ctx context.Context, userID string) ([]model.Submission, error) {
 	return r.scan(ctx, submissionSelect+` WHERE s."userId" = $1 ORDER BY s."createdAt" DESC`, userID)
 }
 
-// ByStatus zwraca zgłoszenia o podanym statusie (lub wszystkie).
 func (r *Submissions) ByStatus(ctx context.Context, status string) ([]model.Submission, error) {
 	if status == "" {
 		return r.scan(ctx, submissionSelect+` ORDER BY s."createdAt" DESC`)
@@ -98,7 +93,6 @@ func (r *Submissions) ByStatus(ctx context.Context, status string) ([]model.Subm
 	return r.scan(ctx, submissionSelect+` WHERE s.status = $1::"SubmissionStatus" ORDER BY s."createdAt" DESC`, status)
 }
 
-// ReviewInput to dane decyzji redakcji.
 type ReviewInput struct {
 	ID            string
 	Approve       bool
@@ -106,7 +100,8 @@ type ReviewInput struct {
 	ReviewerID    string
 }
 
-// Review zatwierdza lub odrzuca zgłoszenie.
+const defaultRejectionNote = "Odrzucone przez redakcję"
+
 func (r *Submissions) Review(ctx context.Context, input ReviewInput) (model.Submission, error) {
 	status := "REJECTED"
 	note := input.RejectionNote
@@ -114,7 +109,7 @@ func (r *Submissions) Review(ctx context.Context, input ReviewInput) (model.Subm
 		status = "APPROVED"
 		note = nil
 	} else if note == nil {
-		fallback := "Odrzucone przez redakcję"
+		fallback := defaultRejectionNote
 		note = &fallback
 	}
 
@@ -134,13 +129,11 @@ func (r *Submissions) Review(ctx context.Context, input ReviewInput) (model.Subm
 	return r.ByID(ctx, input.ID)
 }
 
-// MarkPublished oznacza zgłoszenie jako opublikowane.
 func (r *Submissions) MarkPublished(ctx context.Context, id string) error {
 	_, err := r.pool.Exec(ctx, `UPDATE "Submission" SET status = 'PUBLISHED', "updatedAt" = now() WHERE id = $1`, id)
 	return err
 }
 
-// ErrAlreadyReviewed oznacza zgłoszenie już rozpatrzone.
 var ErrAlreadyReviewed = errors.New("repo: zgłoszenie zostało już rozpatrzone")
 
 func (r *Submissions) scan(ctx context.Context, query string, args ...any) ([]model.Submission, error) {
@@ -151,6 +144,7 @@ func (r *Submissions) scan(ctx context.Context, query string, args ...any) ([]mo
 	defer rows.Close()
 
 	submissions := make([]model.Submission, 0, 16)
+	ids := make([]string, 0, 16)
 	for rows.Next() {
 		var submission model.Submission
 		var occurredAt time.Time
@@ -167,31 +161,42 @@ func (r *Submissions) scan(ctx context.Context, query string, args ...any) ([]mo
 		if slug != nil {
 			submission.ArticleLink = "/artykuly/" + *slug
 		}
-		images, err := r.images(ctx, submission.ID)
-		if err != nil {
-			return nil, err
-		}
-		submission.Images = images
 		submissions = append(submissions, submission)
+		ids = append(ids, submission.ID)
 	}
-	return submissions, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(submissions) == 0 {
+		return submissions, nil
+	}
+
+	images, err := r.images(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for index := range submissions {
+		submissions[index].Images = images[submissions[index].ID]
+	}
+	return submissions, nil
 }
 
-func (r *Submissions) images(ctx context.Context, submissionID string) ([]string, error) {
+func (r *Submissions) images(ctx context.Context, submissionIDs []string) (map[string][]string, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT url FROM "SubmissionImage" WHERE "submissionId" = $1 ORDER BY "sortOrder" ASC`, submissionID)
+		SELECT "submissionId", url FROM "SubmissionImage"
+		WHERE "submissionId" = ANY($1) ORDER BY "sortOrder" ASC`, submissionIDs)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	urls := make([]string, 0, 5)
+	images := make(map[string][]string, len(submissionIDs))
 	for rows.Next() {
-		var url string
-		if err := rows.Scan(&url); err != nil {
+		var submissionID, url string
+		if err := rows.Scan(&submissionID, &url); err != nil {
 			return nil, err
 		}
-		urls = append(urls, url)
+		images[submissionID] = append(images[submissionID], url)
 	}
-	return urls, rows.Err()
+	return images, rows.Err()
 }
