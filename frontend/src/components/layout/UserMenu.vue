@@ -18,13 +18,14 @@ const initial = computed(() => auth.user?.name?.charAt(0).toUpperCase() ?? "U");
 const loginHref = computed(() =>
   getLoginUrl({
     mode: "login",
-    redirect: route.path === "/" ? undefined : `${route.path}${route.fullPath.includes("?") ? "" : ""}`,
+    redirect: route.fullPath === "/" ? undefined : route.fullPath,
   }),
 );
 
 async function handleLogout(): Promise<void> {
+  const wasEditor = auth.isEditor;
   await auth.logout();
-  await router.push(auth.isEditor ? "/login?editor=1" : "/login");
+  await router.push(wasEditor ? "/login?editor=1" : "/login");
 }
 </script>
 
