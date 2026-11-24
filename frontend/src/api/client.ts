@@ -57,6 +57,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   try {
     const response = await fetch(buildUrl(path, query), {
       ...rest,
+      credentials: rest.credentials ?? "include",
       headers: requestHeaders,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,

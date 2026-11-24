@@ -24,7 +24,8 @@ func main() {
 	defer pool.Close()
 
 	service := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
-	handlers := authsvc.NewHandlers(service, authsvc.NewRecaptcha(cfg.RecaptchaKey, cfg.RecaptchaScore))
+	cookies := authsvc.NewCookiePolicy(cfg.CookieSecure, cfg.SessionTTL)
+	handlers := authsvc.NewHandlers(service, authsvc.NewRecaptcha(cfg.RecaptchaKey, cfg.RecaptchaScore), cookies)
 	middleware := authsvc.NewMiddleware(service)
 
 	mux := httpx.NewMux()

@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
+import { getEditorLoginUrl, getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
 
 const UserLayout = () => import("@/components/cms/UserCmsLayout.vue");
 const EditorLayout = () => import("@/components/cms/EditorCmsLayout.vue");
@@ -38,28 +38,35 @@ const routes: RouteRecordRaw[] = [
       { path: "katalog-firm", name: "business-index", component: () => import("@/views/cms/ComingSoonView.vue") },
       { path: "katalog-firm/:action", name: "business", component: () => import("@/views/cms/ComingSoonView.vue") },
       { path: "wydarzenia", name: "highlights", component: () => import("@/views/cms/ComingSoonView.vue") },
-      { path: "ads", name: "ads", component: () => import("@/views/cms/ComingSoonView.vue") },
+      { path: "ads", name: "ads", component: () => import("@/views/marketplace/MarketplaceAdsView.vue") },
       {
         path: "ads/new",
         name: "ads-new",
-        component: () => import("@/views/cms/ComingSoonView.vue"),
-        meta: { requiresAuth: true, requiresRole: "user" },
+        component: () => import("@/views/marketplace/MarketplaceAdFormView.vue"),
+        meta: { requiresAuth: true },
       },
-      { path: "ads/:id", name: "ads-detail", component: () => import("@/views/cms/ComingSoonView.vue") },
+      {
+        path: "ads/:id/edit",
+        name: "ads-edit",
+        component: () => import("@/views/marketplace/MarketplaceAdFormView.vue"),
+        meta: { requiresAuth: true },
+      },
+      { path: "ads/:id", name: "ads-detail", component: () => import("@/views/marketplace/MarketplaceAdDetailView.vue") },
       {
         path: "messages",
         name: "messages",
-        component: () => import("@/views/cms/ComingSoonView.vue"),
-        meta: { requiresAuth: true, requiresRole: "user" },
+        component: () => import("@/views/marketplace/MarketplaceMessagesView.vue"),
+        meta: { requiresAuth: true },
       },
       {
         path: "favorites",
         name: "favorites",
-        component: () => import("@/views/cms/ComingSoonView.vue"),
-        meta: { requiresAuth: true, requiresRole: "user" },
+        component: () => import("@/views/marketplace/MarketplaceFavoritesView.vue"),
+        meta: { requiresAuth: true },
       },
-      { path: "login", name: "login", component: () => import("@/views/cms/ComingSoonView.vue"), meta: { guestOnly: true } },
-      { path: "red", name: "editor-login", component: () => import("@/views/cms/ComingSoonView.vue"), meta: { guestOnly: true } },
+      { path: "login", name: "login", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
+      { path: "rejestracja", name: "register", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
+      { path: "red", name: "editor-login", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
       {
         path: "zglos",
         name: "submit",
@@ -102,8 +109,16 @@ const routes: RouteRecordRaw[] = [
       { path: "submissions", name: "editor-submissions", component: () => import("@/views/editor/EditorSubmissionsView.vue") },
       { path: "classifieds", name: "editor-classifieds", component: () => import("@/views/editor/EditorClassifiedsView.vue") },
       { path: "business", name: "editor-business", component: () => import("@/views/editor/EditorBusinessView.vue") },
-      { path: "marketplace-ads", name: "editor-marketplace-ads", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
-      { path: "reports", name: "editor-reports", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
+      {
+        path: "marketplace-ads",
+        name: "editor-marketplace-ads",
+        component: () => import("@/views/editor/EditorMarketplaceAdsView.vue"),
+      },
+      {
+        path: "reports",
+        name: "editor-reports",
+        component: () => import("@/views/editor/EditorMarketplaceReportsView.vue"),
+      },
       { path: "posts", name: "editor-posts", component: () => import("@/views/editor/EditorPostsView.vue") },
       { path: "posts/new", name: "editor-post-new", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
       { path: "posts/compose/:submissionId", name: "editor-post-compose", component: () => import("@/views/editor/EditorPlaceholderView.vue") },
@@ -141,7 +156,7 @@ export const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
-  if (!auth.isLoading && !auth.isAuthenticated && !auth.token) {
+  if (!auth.isAuthenticated && (!auth.isLoading || !auth.token)) {
     await auth.restore();
   }
 
@@ -157,7 +172,7 @@ router.beforeEach(async (to) => {
   }
 
   if (requiresRole === "editor" && !auth.isEditor) {
-    return auth.isAuthenticated ? "/user" : getLoginUrl({ editor: true, redirect: to.fullPath });
+    return auth.isAuthenticated ? "/user" : getEditorLoginUrl(to.fullPath);
   }
 
   if (guestOnly && auth.isAuthenticated) {
@@ -169,7 +184,9 @@ router.beforeEach(async (to) => {
   }
 
   if (isCmsRoute(to.path) && !auth.isAuthenticated) {
-    return getLoginUrl({ mode: "login", redirect: to.fullPath });
+    return to.path.startsWith("/editor") || to.path.startsWith("/editorcms")
+      ? getEditorLoginUrl(to.fullPath)
+      : getLoginUrl({ mode: "login", redirect: to.fullPath });
   }
 
   return true;

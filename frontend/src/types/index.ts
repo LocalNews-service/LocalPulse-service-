@@ -279,42 +279,31 @@ export interface MarketplaceAd {
   description: string;
   price: number;
   isNegotiable: boolean;
-  is_negotiable: boolean;
   condition: MarketplaceCondition;
   city: string;
   lat: number | null;
   lng: number | null;
   categoryId: string;
-  category_id: string;
   subcategory: string | null;
   userId: string;
-  user_id: string;
   type: MarketplaceAdType;
   status: MarketplaceAdStatus;
   videoUrl: string | null;
-  video_url: string | null;
   pickupPersonal: boolean;
-  pickup_personal: boolean;
   shippingAvailable: boolean;
-  shipping_available: boolean;
   tags: string[];
   isPromoted: boolean;
-  is_promoted: boolean;
   promotedUntil: string | null;
-  promoted_until: string | null;
   promotionPlan: string | null;
-  promotion_plan: string | null;
   views: number;
   createdAt: string;
-  created_at: string;
-  updatedAt?: string;
-  updated_at?: string;
+  updatedAt: string | null;
   category: MarketplaceCategory | null;
   user: MarketplacePublicUser | null;
   images: MarketplaceImage[];
   distanceKm?: number;
   comments?: MarketplaceComment[];
-  reactions?: { id: string; userId: string; adId: string; type: string }[];
+  reactions?: { id: string; userId: string; adId: string; type: string; createdAt: string }[];
   _count: {
     favorites: number;
     messages: number;
@@ -335,9 +324,11 @@ export interface MarketplaceAdDetail {
 }
 
 export interface MarketplaceConversation {
-  user: MarketplacePublicUser;
+  userId: string;
+  user: MarketplacePublicUser | null;
   lastMessage: string;
   createdAt: string;
+  unreadCount: number;
   ad: MarketplaceAd | null;
 }
 
@@ -396,6 +387,8 @@ export interface MarketplaceAdFormValues {
   promotionPlan?: string;
   status?: MarketplaceAdStatus;
 }
+
+export type MarketplaceAdPayload = MarketplaceAdFormValues;
 
 export interface HealthStatus {
   ok: boolean;
