@@ -1,129 +1,133 @@
-// Package chatbotsvc implementuje prostego asystenta rozmowy portalu.
 package chatbotsvc
 
 import (
 	"net/http"
 	"strings"
 
+	"github.com/localpulse/service/internal/auth"
 	"github.com/localpulse/service/internal/httpx"
 	"github.com/localpulse/service/internal/repo"
 )
 
-// Handlers to warstwa HTTP asystenta.
 type Handlers struct {
-	content *repo.Content
-	portal  *repo.Portal
+	submissions *repo.Submissions
 }
 
-// NewHandlers tworzy handlery asystenta.
-func NewHandlers(content *repo.Content, portal *repo.Portal) *Handlers {
-	return &Handlers{content: content, portal: portal}
+func NewHandlers(submissions *repo.Submissions) *Handlers {
+	return &Handlers{submissions: submissions}
 }
 
-type message struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+const maxMessageSize = 2000
+
+type chatRequest struct {
+	Message   string         `json:"message"`
+	SessionID string         `json:"sessionId"`
+	Context   map[string]any `json:"context"`
 }
 
-type request struct {
-	Messages []message `json:"messages"`
+type chatResponse struct {
+	Reply     string   `json:"reply"`
+	SessionID string   `json:"sessionId"`
+	Intent    string   `json:"intent"`
+	Options   []string `json:"options"`
+	ActionURL string   `json:"actionUrl,omitempty"`
 }
 
-type response struct {
-	Reply  string   `json:"reply"`
-	Links  []string `json:"links"`
-	Intent string   `json:"intent"`
-}
-
-// Chat obsługuje POST /chatbot.
 func (h *Handlers) Chat(w http.ResponseWriter, r *http.Request) error {
-	var payload request
+	var payload chatRequest
 	if err := httpx.DecodeJSON(r, &payload); err != nil {
 		return err
 	}
 
-	question := ""
-	for i := len(payload.Messages) - 1; i >= 0; i-- {
-		if payload.Messages[i].Role == "user" && strings.TrimSpace(payload.Messages[i].Content) != "" {
-			question = strings.TrimSpace(payload.Messages[i].Content)
-			break
-		}
+	message := strings.TrimSpace(payload.Message)
+	if message == "" {
+		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "message", Message: "Wiadomość jest wymagana"})
 	}
-	if question == "" {
-		return httpx.BadRequest("Brak pytania", httpx.FieldDetail{Field: "messages", Message: "Podaj treść pytania"})
+	if len([]rune(message)) > maxMessageSize {
+		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "message", Message: "Wiadomość jest zbyt długa"})
 	}
 
-	lowered := strings.ToLower(question)
+	reply := respond(message)
+	if sessionID := strings.TrimSpace(payload.SessionID); sessionID != "" {
+		reply.SessionID = sessionID
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, reply)
+	return nil
+}
+
+func (h *Handlers) MyStatus(w http.ResponseWriter, r *http.Request) error {
+	principal, ok := auth.PrincipalFrom(r.Context())
+	if !ok {
+		return httpx.Unauthorized("Wymagane logowanie")
+	}
+
+	submissions, err := h.submissions.ByUser(r.Context(), principal.UserID)
+	if err != nil {
+		return err
+	}
+
+	pending := 0
+	published := 0
+	for _, submission := range submissions {
+		switch submission.StatusCode {
+		case "PENDING":
+			pending++
+		case "PUBLISHED":
+			published++
+		}
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"total":     len(submissions),
+		"pending":   pending,
+		"published": published,
+	})
+	return nil
+}
+
+func respond(message string) chatResponse {
+	normalized := strings.ToLower(message)
 	switch {
-	case containsAny(lowered, "artykuł", "artykul", "news", "wiadomośc", "wiadomosc", "informacj"):
-		posts, err := h.content.Trending(r.Context(), 3)
-		if err != nil {
-			return err
+	case containsAny(normalized, "zgłos", "zglos", "dodać", "dodac", "raport"):
+		return chatResponse{
+			Reply:     "Możesz dodać zgłoszenie w formularzu — opisz sytuację, dodaj zdjęcia i lokalizację.",
+			Intent:    "submit",
+			Options:   []string{"Dodaj zgłoszenie", "Jakie są zasady?", "Pomoc"},
+			ActionURL: "/zglos",
 		}
-		links := make([]string, 0, len(posts))
-		for _, post := range posts {
-			links = append(links, "/artykuly/"+post.Slug)
+	case containsAny(normalized, "artykuł", "artykul", "aktualno", "news"):
+		return chatResponse{
+			Reply:     "Najnowsze materiały znajdziesz w sekcji Aktualności.",
+			Intent:    "news",
+			Options:   []string{"Pokaż aktualności", "Popularne", "Pomoc"},
+			ActionURL: "/aktualnosci",
 		}
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "content",
-			Reply:  "Oto najczęściej czytane materiały z naszego portalu. Kliknij, aby otworzyć artykuł.",
-			Links:  links,
-		})
-		return nil
-
-	case containsAny(lowered, "ogłoszeni", "ogloszeni", "kupić", "kupic", "sprzeda", "marketplace"):
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "marketplace",
-			Reply:  "W zakładce Ogłoszenia znajdziesz oferty sprzedaży, kupna i ogłoszenia grzecznościowe z Twojej okolicy.",
-			Links:  []string{"/ogloszenia/przegladaj"},
-		})
-		return nil
-
-	case containsAny(lowered, "firm", "usług", "uslug", "katalog"):
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "business",
-			Reply:  "Katalog firm grupuje lokalne usługi i przedsiębiorców z powiatu biłgorajskiego.",
-			Links:  []string{"/katalog-firm/przegladaj"},
-		})
-		return nil
-
-	case containsAny(lowered, "zgłos", "zglos", "zdarzeni", "wypadek", "awari"):
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "submission",
-			Reply:  "Możesz zgłosić zdarzenie w formularzu Zgłoś zdarzenie. Redakcja zweryfikuje zgłoszenie i opublikuje artykuł.",
-			Links:  []string{"/zglos-zdarzenie"},
-		})
-		return nil
-
-	case containsAny(lowered, "konto", "logowan", "rejestr", "hasł", "hasl"):
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "account",
-			Reply:  "Zaloguj się lub utwórz konto, aby śledzić swoje zgłoszenia, ogłoszenia i wizytówki firm.",
-			Links:  []string{"/logowanie", "/rejestracja"},
-		})
-		return nil
-
-	case containsAny(lowered, "kontakt", "redakcj", "telefon", "e-mail", "email"):
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "contact",
-			Reply:  "Dane kontaktowe redakcji znajdziesz na stronie Kontakt.",
-			Links:  []string{"/kontakt"},
-		})
-		return nil
-
+	case containsAny(normalized, "ogłosze", "oglosze", "sprzeda", "kupię", "kupie"):
+		return chatResponse{
+			Reply:     "Ogłoszenia lokalne są w sekcji Marketplace — możesz dodać własne w kilka chwil.",
+			Intent:    "marketplace",
+			Options:   []string{"Otwórz marketplace", "Dodaj ogłoszenie", "Pomoc"},
+			ActionURL: "/marketplace",
+		}
+	case containsAny(normalized, "pomoc", "pomóż", "pomoz", "jak"):
+		return chatResponse{
+			Reply:   "Mogę pomóc ze zgłoszeniami, aktualnościami i ogłoszeniami. O co dokładnie chodzi?",
+			Intent:  "help",
+			Options: []string{"Dodaj zgłoszenie", "Pokaż aktualności", "Otwórz marketplace"},
+		}
 	default:
-		httpx.WriteJSON(w, http.StatusOK, response{
-			Intent: "fallback",
-			Reply:  "Jestem asystentem portalu. Mogę pomóc znaleźć artykuły, ogłoszenia, firmy oraz wyjaśnić, jak zgłosić zdarzenie.",
-			Links:  []string{"/", "/artykuly", "/ogloszenia/przegladaj"},
-		})
-		return nil
+		return chatResponse{
+			Reply:   "Jestem lokalnym asystentem. Opisz sprawę, a podpowiem, gdzie ją zgłosić.",
+			Intent:  "unknown",
+			Options: []string{"Dodaj zgłoszenie", "Pokaż aktualności", "Pomoc"},
+		}
 	}
 }
 
-func containsAny(value string, needles ...string) bool {
+func containsAny(haystack string, needles ...string) bool {
 	for _, needle := range needles {
-		if strings.Contains(value, needle) {
+		if strings.Contains(haystack, needle) {
 			return true
 		}
 	}

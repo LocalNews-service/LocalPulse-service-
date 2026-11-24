@@ -2,17 +2,15 @@ package model
 
 import "time"
 
-// ModerationItem to wspólne pola treści moderowanych.
 type ModerationItem struct {
 	ID            string     `json:"id"`
 	Status        string     `json:"status"`
 	StatusCode    string     `json:"statusCode"`
-	RejectionNote string     `json:"rejectionNote,omitempty"`
+	RejectionNote *string    `json:"rejectionNote"`
 	CreatedAt     time.Time  `json:"createdAt"`
-	PublishedAt   *time.Time `json:"publishedAt,omitempty"`
+	PublishedAt   *time.Time `json:"publishedAt"`
 }
 
-// Classified to ogłoszenie drobne.
 type Classified struct {
 	ModerationItem
 	Title        string      `json:"title"`
@@ -27,7 +25,6 @@ type Classified struct {
 	UserID       string      `json:"-"`
 }
 
-// BusinessListing to wpis w katalogu firm.
 type BusinessListing struct {
 	ModerationItem
 	Name        string      `json:"name"`
@@ -42,28 +39,25 @@ type BusinessListing struct {
 	UserID      string      `json:"-"`
 }
 
-// Notification to powiadomienie użytkownika.
 type Notification struct {
-	ID        string          `json:"id"`
-	Type      string          `json:"type"`
-	Title     string          `json:"title"`
-	Message   string          `json:"message"`
-	Link      *string         `json:"link"`
-	IsRead    bool            `json:"isRead"`
-	ReadAt    *time.Time      `json:"readAt"`
-	CreatedAt time.Time       `json:"createdAt"`
+	ID        string             `json:"id"`
+	Type      string             `json:"type"`
+	Title     string             `json:"title"`
+	Message   string             `json:"message"`
+	Link      *string            `json:"link"`
+	IsRead    bool               `json:"isRead"`
+	ReadAt    *time.Time         `json:"readAt"`
+	CreatedAt time.Time          `json:"createdAt"`
 	Actor     *NotificationActor `json:"actor"`
-	Refs      NotificationRefs `json:"refs"`
+	Refs      NotificationRefs   `json:"refs"`
 }
 
-// NotificationActor to autor powiadomienia.
 type NotificationActor struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 	Role string `json:"role"`
 }
 
-// NotificationRefs to referencje obiektów powiązanych z powiadomieniem.
 type NotificationRefs struct {
 	SubmissionID      *string `json:"submissionId"`
 	ClassifiedID      *string `json:"classifiedId"`
@@ -71,13 +65,20 @@ type NotificationRefs struct {
 	PostID            *string `json:"postId"`
 }
 
-// NotificationList to odpowiedź listy powiadomień.
+type NotificationPayload struct {
+	Type    string
+	Title   string
+	Message string
+	Link    *string
+	Refs    NotificationRefs
+	ActorID *string
+}
+
 type NotificationList struct {
 	UnreadCount int            `json:"unreadCount"`
 	Items       []Notification `json:"items"`
 }
 
-// PortalBlock to klocek sekcji portalu.
 type PortalBlock struct {
 	ID        string         `json:"id"`
 	Position  string         `json:"position"`
@@ -91,7 +92,6 @@ type PortalBlock struct {
 	IsActive  bool           `json:"isActive"`
 }
 
-// NotificationPromptConfig to konfiguracja zachęty do powiadomień push.
 type NotificationPromptConfig struct {
 	Title               string  `json:"title"`
 	Subtitle            string  `json:"subtitle"`
@@ -99,14 +99,12 @@ type NotificationPromptConfig struct {
 	FabEnabled          bool    `json:"fabEnabled"`
 }
 
-// SitePageSection to sekcja strony informacyjnej.
 type SitePageSection struct {
 	Heading    string   `json:"heading,omitempty"`
 	Paragraphs []string `json:"paragraphs"`
 	List       []string `json:"list,omitempty"`
 }
 
-// SitePage to strona informacyjna CMS.
 type SitePage struct {
 	Slug        string            `json:"slug"`
 	Title       string            `json:"title"`
@@ -116,7 +114,6 @@ type SitePage struct {
 	UpdatedAt   time.Time         `json:"updatedAt"`
 }
 
-// EditorSettings to ustawienia redaktora.
 type EditorSettings struct {
 	DisplayName        *string `json:"displayName"`
 	NotifyOnSubmission bool    `json:"notifyOnSubmission"`
@@ -124,40 +121,40 @@ type EditorSettings struct {
 	EmailSignature     *string `json:"emailSignature"`
 }
 
-// EditorOverview to statystyki panelu redakcji.
 type EditorOverview struct {
-	Pending           int `json:"pending"`
-	Approved          int `json:"approved"`
-	Published         int `json:"published"`
-	Users             int `json:"users"`
-	Posts             int `json:"posts"`
+	Pending            int `json:"pending"`
+	Approved           int `json:"approved"`
+	Published          int `json:"published"`
+	Users              int `json:"users"`
+	Posts              int `json:"posts"`
 	ClassifiedsPending int `json:"classifiedsPending"`
-	BusinessPending   int `json:"businessPending"`
+	BusinessPending    int `json:"businessPending"`
 }
 
-// EditorUser to użytkownik widziany z panelu redakcji.
 type EditorUser struct {
-	ID                 string       `json:"id"`
-	Email              string       `json:"email"`
-	Name               string       `json:"name"`
-	Role               string       `json:"role"`
-	SubmissionsCount   int          `json:"submissionsCount"`
-	RecentSubmissions  []Submission `json:"recentSubmissions"`
+	ID                string       `json:"id"`
+	Email             string       `json:"email"`
+	Name              string       `json:"name"`
+	Role              string       `json:"role"`
+	SubmissionsCount  int          `json:"submissionsCount"`
+	RecentSubmissions []Submission `json:"recentSubmissions"`
 }
 
-// PostDraftResponse to odpowiedź z propozycją artykułu na podstawie zgłoszenia.
+type PostDraft struct {
+	Title      string   `json:"title"`
+	Summary    string   `json:"summary"`
+	Content    string   `json:"content"`
+	CategoryID string   `json:"categoryId"`
+	Category   string   `json:"category"`
+	Severity   string   `json:"severity"`
+	Location   string   `json:"location"`
+	Lat        float64  `json:"lat"`
+	Lng        float64  `json:"lng"`
+	ImageURL   *string  `json:"imageUrl"`
+	Images     []string `json:"images"`
+}
+
 type PostDraftResponse struct {
 	Submission    Submission `json:"submission"`
-	SuggestedPost struct {
-		Title        string  `json:"title"`
-		Summary      string  `json:"summary"`
-		Content      string  `json:"content"`
-		CategoryID   string  `json:"categoryId"`
-		Severity     string  `json:"severity"`
-		Location     string  `json:"location"`
-		Lat          float64 `json:"lat"`
-		Lng          float64 `json:"lng"`
-		ImageURL     string  `json:"imageUrl"`
-		SubmissionID string  `json:"submissionId"`
-	} `json:"suggestedPost"`
+	SuggestedPost PostDraft  `json:"suggestedPost"`
 }

@@ -1,4 +1,3 @@
-// Package app udostępnia wspólną obsługę cyklu życia usług HTTP.
 package app
 
 import (
@@ -16,7 +15,11 @@ import (
 	"github.com/localpulse/service/internal/httpx"
 )
 
-// Run uruchamia usługę HTTP z graceful shutdown.
+const (
+	shutdownTimeout = 10 * time.Second
+	bootstrapTimout = 30 * time.Second
+)
+
 func Run(cfg config.Config, handler http.Handler) error {
 	server := &http.Server{
 		Addr:         cfg.HTTPAddr,
@@ -37,14 +40,13 @@ func Run(cfg config.Config, handler http.Handler) error {
 	}()
 
 	<-stop
-	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	return server.Shutdown(shutdown)
 }
 
-// Bootstrap otwiera bazę, wykonuje migracje i zwraca pulę.
 func Bootstrap(cfg config.Config) (*db.Pool, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), bootstrapTimout)
 	defer cancel()
 
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
@@ -60,18 +62,32 @@ func Bootstrap(cfg config.Config) (*db.Pool, error) {
 	return pool, nil
 }
 
-// Health zwraca handler kontroli stanu usługi.
+type HealthResponse struct {
+	Status   string `json:"status"`
+	Service  string `json:"service"`
+	OK       bool   `json:"ok"`
+	Database bool   `json:"database"`
+}
+
 func Health(pool *db.Pool, serviceName string) httpx.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		if !pool.Healthy(r.Context()) {
-			return httpx.NewError(http.StatusServiceUnavailable, "DB_UNAVAILABLE", "Baza danych jest niedostępna")
+		healthy := pool.Healthy(r.Context())
+		status := http.StatusOK
+		label := "ok"
+		if !healthy {
+			status = http.StatusServiceUnavailable
+			label = "degraded"
 		}
-		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": serviceName})
+		httpx.WriteJSON(w, status, HealthResponse{
+			Status:   label,
+			Service:  serviceName,
+			OK:       healthy,
+			Database: healthy,
+		})
 		return nil
 	}
 }
 
-// Wrap opakowuje router w łańcuch middleware.
 func Wrap(handler http.Handler, cfg config.Config) http.Handler {
 	return httpx.Chain(handler, httpx.Recover, httpx.Logger, httpx.CORS(cfg.AllowedOrigins))
 }

@@ -1,4 +1,3 @@
-// Package config wczytuje konfigurację usług z zmiennych środowiskowych.
 package config
 
 import (
@@ -9,7 +8,6 @@ import (
 	"time"
 )
 
-// Config zawiera wspólną konfigurację wszystkich usług LocalPulse.
 type Config struct {
 	ServiceName    string
 	HTTPAddr       string
@@ -28,7 +26,14 @@ type Config struct {
 	WriteTimeout   time.Duration
 }
 
-// Load buduje konfigurację usługi o podanej nazwie.
+const (
+	defaultReadTimeout  = 15 * time.Second
+	defaultWriteTimeout = 30 * time.Second
+	defaultSessionTTL   = 7 * 24 * time.Hour
+	defaultRecaptcha    = 0.5
+	defaultOpenRouter   = "openai/gpt-4.1-mini"
+)
+
 func Load(serviceName string) (Config, error) {
 	cfg := Config{
 		ServiceName:    serviceName,
@@ -39,13 +44,13 @@ func Load(serviceName string) (Config, error) {
 		ModerationURL:  env("MODERATION_SERVICE_URL", "http://127.0.0.1:8083"),
 		MarketplaceURL: env("MARKETPLACE_SERVICE_URL", "http://127.0.0.1:8084"),
 		AllowedOrigins: splitList(env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
-		SessionTTL:     envDuration("SESSION_TTL", 7*24*time.Hour),
+		SessionTTL:     envDuration("SESSION_TTL", defaultSessionTTL),
 		RecaptchaKey:   env("RECAPTCHA_SECRET_KEY", ""),
-		RecaptchaScore: envFloat("RECAPTCHA_MIN_SCORE", 0.5),
+		RecaptchaScore: envFloat("RECAPTCHA_MIN_SCORE", defaultRecaptcha),
 		OpenRouterKey:  env("OPENROUTER_API_KEY", ""),
-		OpenRouterMdl:  env("OPENROUTER_MODEL", "openai/gpt-4.1-mini"),
-		ReadTimeout:    envDuration("HTTP_READ_TIMEOUT", 15*time.Second),
-		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", 30*time.Second),
+		OpenRouterMdl:  env("OPENROUTER_MODEL", defaultOpenRouter),
+		ReadTimeout:    envDuration("HTTP_READ_TIMEOUT", defaultReadTimeout),
+		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", defaultWriteTimeout),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -54,7 +59,6 @@ func Load(serviceName string) (Config, error) {
 	return cfg, nil
 }
 
-// Validate sprawdza, czy konfiguracja pozwala uruchomić usługę.
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.ServiceName) == "" {
 		return fmt.Errorf("config: nazwa usługi jest wymagana")
