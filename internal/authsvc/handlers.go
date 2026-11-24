@@ -17,14 +17,15 @@ import (
 type Handlers struct {
 	service   *Service
 	recaptcha RecaptchaVerifier
+	cookies   CookiePolicy
 }
 
 type RecaptchaVerifier interface {
 	Verify(ctx context.Context, token, remoteIP string) error
 }
 
-func NewHandlers(service *Service, recaptcha RecaptchaVerifier) *Handlers {
-	return &Handlers{service: service, recaptcha: recaptcha}
+func NewHandlers(service *Service, recaptcha RecaptchaVerifier, cookies CookiePolicy) *Handlers {
+	return &Handlers{service: service, recaptcha: recaptcha, cookies: cookies}
 }
 
 type registerRequest struct {
@@ -84,6 +85,7 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	h.cookies.Write(w, session.Token)
 	httpx.WriteJSON(w, http.StatusCreated, authResponse{
 		Message: "Konto utworzone.",
 		UserID:  user.ID,
@@ -122,6 +124,7 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
+	h.cookies.Write(w, session.Token)
 	httpx.WriteJSON(w, http.StatusOK, authResponse{Token: session.Token, User: user.ToClient()})
 	return nil
 }
@@ -152,6 +155,7 @@ func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) error {
 	if err := h.service.Logout(r.Context(), principal.Token); err != nil {
 		return err
 	}
+	h.cookies.Clear(w)
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	return nil
 }
