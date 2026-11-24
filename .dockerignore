@@ -1,0 +1,15 @@
+.git
+.gitignore
+.legacy
+frontend/node_modules
+frontend/dist
+e2e
+docs
+*.md
+.env
+.env.*
+Dockerfile
+docker-compose*.yml
+.dockerignore
+.abacusai-bot
+**/*_test.go
