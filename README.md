@@ -1,6 +1,6 @@
-# LocalPulse — backend w Go
+# LocalPulse — backend w Go i frontend Vue
 
-Backend portalu LocalPulse: brama API i cztery usługi domenowe, uruchamiane lokalnie lub w Dockerze.
+Portal LocalPulse: brama API, cztery usługi domenowe i aplikacja frontendowa, uruchamiane lokalnie lub w Dockerze.
 
 ## Architektura
 
@@ -11,6 +11,11 @@ Backend portalu LocalPulse: brama API i cztery usługi domenowe, uruchamiane lok
 | `content-service` | artykuły, kategorie, miejscowości, portal, chatbot | wewnętrzny `8080` |
 | `moderation-service` | zgłoszenia, ogłoszenia, wizytówki, powiadomienia, publikacja | wewnętrzny `8080` |
 | `marketplace-service` | ogłoszenia lokalne, wiadomości, opinie, zgłoszenia naruszeń | wewnętrzny `8080` |
+| `frontend` | aplikacja Vue budowana przez Vite, serwowana przez Nginx | `3000` (publiczny) |
+
+Frontend w obrazie to statyczny build (`npm run build`) serwowany przez Nginx.
+Nginx proxuje `/api/*` do bramy (`http://gateway:8080/`), więc przeglądarka
+rozmawia wyłącznie z jednym adresem: `http://localhost:3000/api`.
 
 Każda usługa to osobny binariusz w `cmd/<nazwa>`; wspólny kod żyje w `internal/`.
 
@@ -24,7 +29,9 @@ Każda usługa to osobny binariusz w `cmd/<nazwa>`; wspólny kod żyje w `intern
 ```sh
 cp .env.example .env
 docker compose up -d --build
-curl http://localhost:8080/health
+curl http://localhost:8080/health          # brama
+curl http://localhost:3000/api/health      # to samo przez Nginx
+open http://localhost:3000                 # aplikacja
 ```
 
 Migracje SQL z `db/migrations` są aplikowane automatycznie przy starcie każdej usługi

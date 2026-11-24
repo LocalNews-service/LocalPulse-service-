@@ -33,6 +33,23 @@ Data: 2026-11-24
 9. Enumy `MarketplaceProductCondition` / `MarketplaceAdType` — mapowanie wejścia na wartości z bazy.
 10. `GET /marketplace/ads` wymagał logowania — wydzielony `PublicAds` z filtrem `ACTIVE`.
 
+## Frontend w Dockerze
+
+| Ścieżka | Oczekiwane | Wynik |
+| --- | --- | --- |
+| `GET /` (port 3000) | 200, HTML aplikacji | OK |
+| `GET /rynek` (deep link) | 200, fallback `index.html` | OK |
+| `GET /assets/*.js` | 200, plik z cache 30 dni | OK |
+| `GET /api/health` | 200 `{"status":"ok"}` przez Nginx | OK |
+| `GET /api/marketplace/ads` | 200 lista ogłoszeń przez Nginx | OK |
+| `POST /api/auth/login` | 200 + token przez Nginx | OK |
+| `GET /api/auth/session` + Bearer | 200 dane sesji przez Nginx | OK |
+| `GET /api/notifications` + Bearer | 200 lista powiadomień przez Nginx | OK |
+| `OPTIONS /categories` z `Origin: localhost:3000` | 204 preflight CORS | OK |
+
+Kontener `frontend` jest `healthy`; obraz buduje się w dwóch etapach
+(`node:22-alpine` → `nginx:1.27-alpine`).
+
 ## Uruchomienie
 
 ```bash
