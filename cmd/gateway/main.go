@@ -15,15 +15,15 @@ import (
 )
 
 const (
-	maxIdleConnections   = 200
-	maxIdlePerHost       = 50
+	maxIdleConnections  = 100
+	maxIdlePerHost      = 20
 	idleConnectionExpiry = 90 * time.Second
 )
 
 func main() {
-	cfg, err := config.Load("gateway")
-	if err != nil {
-		log.Fatalf("gateway: %v", err)
+	cfg, loadErr := config.Load("gateway")
+	if loadErr != nil {
+		log.Fatalf("gateway: %v", loadErr)
 	}
 
 	pool, err := app.Bootstrap(cfg)
@@ -32,22 +32,18 @@ func main() {
 	}
 	defer pool.Close()
 
-	auth := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
+	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
 
 	proxy := httpx.NewMux()
-	for _, item := range routes(cfg) {
+	for _, item := range gatewayRoutes(cfg) {
 		target, parseErr := url.Parse(item.target)
 		if parseErr != nil {
 			log.Fatalf("gateway: nieprawidłowy adres %s: %v", item.target, parseErr)
 		}
 
 		handler := http.Handler(newReverseProxy(target))
-		if !item.public {
-			handler = authsvc.RequireTrustedAuth(handler)
-		}
-		prefixed := httpx.NewPrefix(item.prefix, handler)
-		proxy.Handle(http.MethodAny, item.prefix, prefixed)
-		proxy.Handle(http.MethodAny, item.prefix+"/*", prefixed)
+		proxy.Handle(httpx.MethodAny, item.prefix, handler)
+		proxy.Handle(httpx.MethodAny, item.prefix+"/*", handler)
 	}
 
 	mux := httpx.NewMux()
@@ -55,11 +51,24 @@ func main() {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": cfg.ServiceName})
 		return nil
 	})
-	mux.Handle(http.MethodAny, "/", authsvc.TrustedPrincipal(proxy))
+	mux.Handle(httpx.MethodAny, "/", authsvc.TrustedPrincipal(sessions)(proxyHandler(proxy)))
 
 	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
 		log.Fatalf("gateway: %v", err)
 	}
+}
+
+func proxyHandler(proxy *httpx.Mux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		recorder := httpx.NewRecorder()
+		proxy.ServeHTTP(recorder, r)
+		if recorder.Status() != http.StatusNotFound {
+			recorder.Flush(w)
+			return
+		}
+
+		httpx.WriteError(w, httpx.NotFound("Nie znaleziono zasobu"))
+	})
 }
 
 type route struct {
@@ -68,7 +77,7 @@ type route struct {
 	public bool
 }
 
-func routes(cfg config.Config) []route {
+func gatewayRoutes(cfg config.Config) []route {
 	return []route{
 		{prefix: "/auth", target: cfg.AuthServiceURL, public: true},
 		{prefix: "/chatbot", target: cfg.ContentURL, public: true},
@@ -96,7 +105,14 @@ func newReverseProxy(target *url.URL) *httputil.ReverseProxy {
 			IdleConnTimeout:     idleConnectionExpiry,
 		},
 		Rewrite: func(request *httputil.ProxyRequest) {
-			request.SetURL(target)
+			path := request.In.URL.Path
+			query := request.In.URL.RawQuery
+
+			request.Out.URL.Scheme = target.Scheme
+			request.Out.URL.Host = target.Host
+			request.Out.URL.Path = path
+			request.Out.URL.RawPath = ""
+			request.Out.URL.RawQuery = query
 			request.Out.Host = target.Host
 			request.Out.Header.Del("X-User-Id")
 			request.Out.Header.Del("X-User-Role")

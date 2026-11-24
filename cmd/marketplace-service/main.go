@@ -30,7 +30,7 @@ func main() {
 
 	public := httpx.NewMux()
 	public.HandleFunc(http.MethodGet, "/marketplace/categories", handlers.Categories)
-	public.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.Ads)
+	public.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.PublicAds)
 	public.HandleFunc(http.MethodGet, "/marketplace/ads/autocomplete", handlers.Autocomplete)
 	public.HandleFunc(http.MethodGet, "/marketplace/ads/:id", handlers.Ad)
 	public.HandleFunc(http.MethodPost, "/marketplace/ads/:id/views", handlers.IncrementViews)
@@ -65,23 +65,26 @@ func main() {
 
 	mux := httpx.NewMux()
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
-	mux.Handle(http.MethodAny, "/editor", editorHandler)
-	mux.Handle(http.MethodAny, "/editor/*", editorHandler)
+	mux.Handle(httpx.MethodAny, "/editor", editorHandler)
+	mux.Handle(httpx.MethodAny, "/editor/*", editorHandler)
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
 	userHandler := authsvc.RequireTrustedAuth(user)
-	mux.Handle(http.MethodAny, "/marketplace", public)
-	mux.Handle(http.MethodAny, "/marketplace/*", public)
-	mux.Handle(http.MethodAny, "/marketplace/ads/mine", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/ads", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/ads/*", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/favorites", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/messages", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/messages/*", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/reviews", userHandler)
-	mux.Handle(http.MethodAny, "/marketplace/follows/*", userHandler)
+	mux.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.PublicAds)
+	mux.Handle(httpx.MethodAny, "/marketplace/ads/mine", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/ads/*", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/favorites", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/messages", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/messages/*", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/reviews", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/follows/*", userHandler)
+	mux.Handle(http.MethodGet, "/marketplace/categories", public)
+	mux.Handle(http.MethodGet, "/marketplace/ads/autocomplete", public)
 
-	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
+	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
+	trusted := authsvc.TrustedPrincipal(sessions)(mux)
+
+	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("marketplace-service: %v", err)
 	}
 }

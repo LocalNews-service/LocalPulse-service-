@@ -66,23 +66,25 @@ func main() {
 
 	mux := httpx.NewMux()
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
-	mux.Handle(http.MethodAny, "/editor", editorHandler)
-	mux.Handle(http.MethodAny, "/editor/*", editorHandler)
+	mux.Handle(httpx.MethodAny, "/editor", editorHandler)
+	mux.Handle(httpx.MethodAny, "/editor/*", editorHandler)
 	mux.HandleFunc(http.MethodGet, "/classifieds", handlers.PublicClassifieds)
 	mux.HandleFunc(http.MethodGet, "/businesses", handlers.PublicBusinesses)
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
 	userHandler := authsvc.RequireTrustedAuth(user)
-	mux.Handle(http.MethodAny, "/submissions", userHandler)
-	mux.Handle(http.MethodAny, "/submissions/*", userHandler)
-	mux.Handle(http.MethodAny, "/classifieds/mine", userHandler)
-	mux.Handle(http.MethodAny, "/businesses/mine", userHandler)
-	mux.Handle(http.MethodAny, "/notifications", userHandler)
-	mux.Handle(http.MethodAny, "/notifications/*", userHandler)
+	mux.Handle(httpx.MethodAny, "/submissions", userHandler)
+	mux.Handle(httpx.MethodAny, "/submissions/*", userHandler)
+	mux.Handle(httpx.MethodAny, "/classifieds/mine", userHandler)
+	mux.Handle(httpx.MethodAny, "/businesses/mine", userHandler)
+	mux.Handle(httpx.MethodAny, "/notifications", userHandler)
+	mux.Handle(httpx.MethodAny, "/notifications/*", userHandler)
 	mux.Handle(http.MethodPost, "/classifieds", userHandler)
 	mux.Handle(http.MethodPost, "/businesses", userHandler)
 
-	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
+	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
+	trusted := authsvc.TrustedPrincipal(sessions)(mux)
+	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("moderation-service: %v", err)
 	}
 }

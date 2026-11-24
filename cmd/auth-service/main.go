@@ -31,8 +31,8 @@ func main() {
 	mux.HandleFunc(http.MethodPost, "/auth/register", handlers.Register)
 	mux.HandleFunc(http.MethodPost, "/auth/login", handlers.Login)
 	mux.HandleFunc(http.MethodPost, "/auth/logout", handlers.Logout)
-	mux.HandleFunc(http.MethodGet, "/auth/me", handlers.Me)
-	mux.HandleFunc(http.MethodGet, "/auth/session", handlers.Session)
+	mux.Handle(http.MethodGet, "/auth/me", middleware.RequireAuth(httpx.Handle(handlers.Me)))
+	mux.Handle(http.MethodGet, "/auth/session", middleware.RequireAuth(httpx.Handle(handlers.Session)))
 	mux.Handle(http.MethodGet, "/internal/session", middleware.RequireAuth(httpx.Handle(handlers.Session)))
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 

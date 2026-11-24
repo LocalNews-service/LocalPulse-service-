@@ -54,11 +54,14 @@ func main() {
 	editor.HandleFunc(http.MethodPut, "/site-pages/:slug", handlers.UpsertSitePage)
 
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
-	mux.Handle(http.MethodAny, "/editor", editorHandler)
-	mux.Handle(http.MethodAny, "/editor/*", editorHandler)
+	mux.Handle(httpx.MethodAny, "/editor", editorHandler)
+	mux.Handle(httpx.MethodAny, "/editor/*", editorHandler)
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
-	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
+	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
+	trusted := authsvc.TrustedPrincipal(sessions)(mux)
+
+	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("content-service: %v", err)
 	}
 }
