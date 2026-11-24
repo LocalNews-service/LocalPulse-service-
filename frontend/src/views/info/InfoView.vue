@@ -1,13 +1,27 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useQuery } from "@tanstack/vue-query";
 import { ArrowLeft } from "lucide-vue-next";
+import { fetchSitePage } from "@/api/site-pages.api";
 import { INFO_PAGES } from "@/data/footer-pages";
 import { useSeo } from "@/composables/useSeo";
 import pl from "@/i18n/pl";
 
 const props = defineProps<{ pageKey: string }>();
 
-const page = computed(() => INFO_PAGES[props.pageKey as keyof typeof INFO_PAGES]);
+const remoteQuery = useQuery({
+  queryKey: computed(() => ["site-page", props.pageKey]),
+  queryFn: () => fetchSitePage(props.pageKey),
+  retry: false,
+  staleTime: 60_000,
+});
+
+const fallback = computed(() => INFO_PAGES[props.pageKey as keyof typeof INFO_PAGES]);
+const page = computed(() => {
+  const remote = remoteQuery.data.value;
+  if (remote && remote.isPublished) return remote;
+  return fallback.value;
+});
 const title = computed(() => page.value?.title ?? pl.article.notFound);
 
 useSeo({ title: title.value, description: page.value?.description ?? "", type: "website" });
