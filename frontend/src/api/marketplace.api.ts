@@ -2,10 +2,12 @@ import { request } from "./client";
 import type {
   MarketplaceAd,
   MarketplaceAdDetail,
-  MarketplaceAdFormValues,
   MarketplaceAdList,
   MarketplaceAdStatus,
+  MarketplaceAdType,
   MarketplaceCategory,
+  MarketplaceComment,
+  MarketplaceCondition,
   MarketplaceConversation,
   MarketplaceMessage,
   MarketplaceReport,
@@ -32,6 +34,49 @@ export interface MarketplaceFilter {
   limit?: number;
 }
 
+export interface MarketplaceAdInput {
+  title: string;
+  description: string;
+  price: number;
+  isNegotiable: boolean;
+  condition: MarketplaceCondition;
+  city: string;
+  lat?: number;
+  lng?: number;
+  categoryId?: string;
+  categoryName?: string;
+  subcategory?: string;
+  type: MarketplaceAdType;
+  videoUrl?: string;
+  pickupPersonal: boolean;
+  shippingAvailable: boolean;
+  tags: string[];
+  images: string[];
+  isPromoted?: boolean;
+  promotionPlan?: string;
+  status?: MarketplaceAdStatus;
+}
+
+function toQuery(filter: MarketplaceFilter): Record<string, unknown> {
+  return {
+    type: filter.type,
+    q: filter.search,
+    categoryId: filter.category,
+    city: filter.city,
+    minPrice: filter.minPrice,
+    maxPrice: filter.maxPrice,
+    hasImage: filter.hasImage ? "1" : undefined,
+    condition: filter.condition,
+    sort: filter.sortBy,
+    lat: filter.userLat,
+    lng: filter.userLng,
+    radius: filter.radius,
+    status: filter.status,
+    page: filter.page,
+    limit: filter.limit,
+  };
+}
+
 export function fetchMarketplaceCategories(): Promise<MarketplaceCategory[]> {
   return request<MarketplaceCategory[]>("/marketplace/categories");
 }
@@ -48,7 +93,7 @@ export function createMarketplaceCategory(
 }
 
 export function fetchMarketplaceAds(filter: MarketplaceFilter = {}): Promise<MarketplaceAdList> {
-  return request<MarketplaceAdList>("/marketplace/ads", { query: { ...filter } });
+  return request<MarketplaceAdList>("/marketplace/ads", { query: toQuery(filter) });
 }
 
 export function fetchMarketplaceAutocomplete(term: string): Promise<string[]> {
@@ -59,13 +104,23 @@ export function fetchMyMarketplaceAds(token: string): Promise<MarketplaceAd[]> {
   return request<MarketplaceAd[]>("/marketplace/ads/mine", { token });
 }
 
+export function fetchEditorMarketplaceAds(status?: string): Promise<MarketplaceAdList> {
+  return request<MarketplaceAdList>("/editor/marketplace/ads", { query: { status, limit: 60 } });
+}
+
 export function fetchMarketplaceAd(id: string): Promise<MarketplaceAdDetail> {
   return request<MarketplaceAdDetail>(`/marketplace/ads/${encodeURIComponent(id)}`);
 }
 
+export function registerMarketplaceAdView(id: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/marketplace/ads/${encodeURIComponent(id)}/views`, {
+    method: "POST",
+  });
+}
+
 export function createMarketplaceAd(
   token: string,
-  payload: MarketplaceAdFormValues,
+  payload: MarketplaceAdInput,
 ): Promise<MarketplaceAd> {
   return request<MarketplaceAd>("/marketplace/ads", { method: "POST", body: payload, token });
 }
@@ -73,7 +128,7 @@ export function createMarketplaceAd(
 export function updateMarketplaceAd(
   token: string,
   id: string,
-  payload: Partial<MarketplaceAdFormValues> & { status?: MarketplaceAdStatus },
+  payload: Partial<MarketplaceAdInput>,
 ): Promise<MarketplaceAd> {
   return request<MarketplaceAd>(`/marketplace/ads/${encodeURIComponent(id)}`, {
     method: "PUT",
@@ -85,6 +140,18 @@ export function updateMarketplaceAd(
 export function deleteMarketplaceAd(token: string, id: string): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>(`/marketplace/ads/${encodeURIComponent(id)}`, {
     method: "DELETE",
+    token,
+  });
+}
+
+export function setMarketplaceAdStatus(
+  token: string,
+  id: string,
+  status: MarketplaceAdStatus,
+): Promise<MarketplaceAd> {
+  return request<MarketplaceAd>(`/marketplace/ads/${encodeURIComponent(id)}/status`, {
+    method: "PATCH",
+    body: { status },
     token,
   });
 }
@@ -126,22 +193,28 @@ export function reactMarketplaceAd(
   token: string,
   id: string,
   type = "LIKE",
-): Promise<{ id: string; type: string }> {
-  return request<{ id: string; type: string }>(
-    `/marketplace/ads/${encodeURIComponent(id)}/reactions`,
-    { method: "POST", body: { type }, token },
-  );
+): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/marketplace/ads/${encodeURIComponent(id)}/reactions`, {
+    method: "POST",
+    body: { type },
+    token,
+  });
+}
+
+export function fetchMarketplaceComments(id: string): Promise<MarketplaceComment[]> {
+  return request<MarketplaceComment[]>(`/marketplace/ads/${encodeURIComponent(id)}/comments`);
 }
 
 export function commentMarketplaceAd(
   token: string,
   id: string,
   content: string,
-): Promise<{ id: string; content: string; createdAt: string }> {
-  return request<{ id: string; content: string; createdAt: string }>(
-    `/marketplace/ads/${encodeURIComponent(id)}/comments`,
-    { method: "POST", body: { content }, token },
-  );
+): Promise<MarketplaceComment> {
+  return request<MarketplaceComment>(`/marketplace/ads/${encodeURIComponent(id)}/comments`, {
+    method: "POST",
+    body: { content },
+    token,
+  });
 }
 
 export function sendMarketplaceMessage(
