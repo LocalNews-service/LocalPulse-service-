@@ -54,7 +54,19 @@ make build
 Publiczne przez bramę: `/auth/*`, `/categories`, `/localities`, `/posts`, `/incidents`,
 `/portal/*`, `/pages/*`, `/chatbot`, `/marketplace/*`, `/classifieds`, `/businesses`.
 
-Wymagają sesji: `/submissions/*`, `/notifications/*`, `/editor/*` (dodatkowo rola redaktora).
+Aliasy giełdy lokalnej: `/ads` → `/marketplace/ads`, `/favorites` → `/marketplace/favorites`,
+`/messages` → `/marketplace/messages`.
+
+Wymagają sesji: `/submissions/*`, `/notifications/*`, `/ads/*` (zapis), `/favorites`, `/messages`,
+`/editor/*` (dodatkowo rola redaktora).
+
+### Sesja w ciasteczku
+
+`POST /auth/login` i `POST /auth/register` ustawiają ciasteczko `lp_session`
+(HttpOnly, SameSite=Lax, TTL z `SESSION_TTL`), a `POST /auth/logout` je czyści.
+Brama akceptuje sesję zarówno z ciasteczka, jak i z nagłówka `Authorization: Bearer`,
+a do usług wewnętrznych przekazuje tożsamość w `X-User-Id` i `X-User-Role`.
+`GET /auth/session` zwraca dane zalogowanego użytkownika na podstawie ciasteczka.
 
 ## Zmienne środowiskowe
 
@@ -64,6 +76,7 @@ Wymagają sesji: `/submissions/*`, `/notifications/*`, `/editor/*` (dodatkowo ro
 | `DATABASE_URL` | — | DSN PostgreSQL |
 | `MIGRATIONS_DIR` | — | katalog z migracjami (gdy ustawiony, migracje są aplikowane) |
 | `SESSION_TTL` | `168h` | czas życia sesji |
+| `SESSION_COOKIE_SECURE` | `false` | flaga `Secure` dla ciasteczka sesji (włącz na HTTPS) |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | dozwolone originy CORS |
 | `RECAPTCHA_SECRET_KEY` | pusty | brak klucza wyłącza weryfikację reCAPTCHA |
 | `RECAPTCHA_MIN_SCORE` | `0.5` | minimalny wynik reCAPTCHA v3 |

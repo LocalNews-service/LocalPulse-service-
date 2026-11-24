@@ -19,6 +19,14 @@ Data: 2026-11-24
 | `/notifications` | GET + Bearer | 200 lista powiadomień | OK |
 | `/editor/overview` | GET + Bearer (user) | 403 dla braku roli | OK |
 | `/marketplace/ads` | POST + Bearer | 201 nowe ogłoszenie | OK |
+| `/ads` | GET | 200 strona ogłoszeń (alias) | OK |
+| `/ads/:id` | GET | 200 szczegóły + podobne oferty | OK |
+| `/auth/login` | POST | 200 + ciasteczko `lp_session` | OK |
+| `/auth/session` | GET + ciasteczko | 200 dane sesji bez nagłówka | OK |
+| `/auth/logout` | POST + ciasteczko | 200 i wyczyszczone ciasteczko | OK |
+| `/messages/conversations` | GET + ciasteczko | 200 rozmowy z `unreadCount` | OK |
+| `/editor/reports` | GET + ciasteczko redaktora | 200 zgłoszenia naruszeń | OK |
+| `/editor/posts/submissions/:id/publish` | POST + ciasteczko redaktora | 201 opublikowany post | OK |
 
 ## Naprawione błędy wykryte przez smoke test
 
@@ -32,6 +40,11 @@ Data: 2026-11-24
 8. `moderation-service`, `marketplace-service`, `content-service` nie miały `TrustedPrincipal` w łańcuchu.
 9. Enumy `MarketplaceProductCondition` / `MarketplaceAdType` — mapowanie wejścia na wartości z bazy.
 10. `GET /marketplace/ads` wymagał logowania — wydzielony `PublicAds` z filtrem `ACTIVE`.
+11. Brama zwracała 404 na `/ads` — routing po prefiksach z sortowaniem po szczegółowości
+    i przepisywaniem ścieżek (mapa `rewriteMap` dla `/editor/posts`).
+12. Sesja tylko w nagłówku `Authorization` — dodane ciasteczko `lp_session`
+    (`authsvc.CookiePolicy`) i `TrustedPrincipal` czytający ciasteczko.
+13. `MarketplaceConversation` nie zwracała `userId` — frontend nie mógł otworzyć rozmowy.
 
 ## Frontend w Dockerze
 
