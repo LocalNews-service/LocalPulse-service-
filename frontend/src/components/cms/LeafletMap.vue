@@ -25,6 +25,7 @@ const props = withDefaults(
     bounds?: [[number, number], [number, number]];
     minZoom?: number;
     clickable?: boolean;
+    circle?: { lat: number; lng: number; radius: number } | null;
     class?: string;
   }>(),
   {
@@ -42,6 +43,7 @@ const emit = defineEmits<{ select: [coords: { lat: number; lng: number }]; marke
 const container = ref<HTMLElement | null>(null);
 let map: L.Map | null = null;
 let layer: L.LayerGroup | null = null;
+let circleLayer: L.Circle | null = null;
 
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
@@ -94,6 +96,20 @@ function renderMarkers(): void {
   }
 }
 
+function renderCircle(): void {
+  if (!map) return;
+  circleLayer?.remove();
+  circleLayer = null;
+  if (!props.circle) return;
+  circleLayer = L.circle([props.circle.lat, props.circle.lng], {
+    radius: props.circle.radius,
+    color: "#2563eb",
+    weight: 2,
+    fillColor: "#2563eb",
+    fillOpacity: 0.12,
+  }).addTo(map);
+}
+
 onMounted(() => {
   if (!container.value) return;
 
@@ -125,12 +141,19 @@ onMounted(() => {
   }
 
   renderMarkers();
+  renderCircle();
   setTimeout(() => map?.invalidateSize(), 150);
 });
 
 watch(
   () => props.markers,
   () => renderMarkers(),
+  { deep: true },
+);
+
+watch(
+  () => props.circle,
+  () => renderCircle(),
   { deep: true },
 );
 
