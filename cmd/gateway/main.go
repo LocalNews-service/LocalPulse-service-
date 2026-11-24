@@ -1,4 +1,3 @@
-// Brama API: weryfikuje sesję i kieruje żądania do mikroserwisów.
 package main
 
 import (
@@ -15,6 +14,12 @@ import (
 	"github.com/localpulse/service/internal/repo"
 )
 
+const (
+	maxIdleConnections   = 200
+	maxIdlePerHost       = 50
+	idleConnectionExpiry = 90 * time.Second
+)
+
 func main() {
 	cfg, err := config.Load("gateway")
 	if err != nil {
@@ -29,39 +34,30 @@ func main() {
 
 	auth := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
 
-	routes := []route{
-		{prefix: "/auth", target: cfg.AuthServiceURL, public: true},
-		{prefix: "/chatbot", target: cfg.ContentURL, public: true},
-		{prefix: "/marketplace", target: cfg.MarketplaceURL, public: true},
-		{prefix: "/editor", target: cfg.ModerationURL, public: false},
-		{prefix: "/content", target: cfg.ContentURL, public: true},
-	}
-
 	proxy := httpx.NewMux()
-	for _, item := range routes {
+	for _, item := range routes(cfg) {
 		target, parseErr := url.Parse(item.target)
 		if parseErr != nil {
 			log.Fatalf("gateway: nieprawidłowy adres %s: %v", item.target, parseErr)
 		}
-		reverse := newReverseProxy(target)
-		handler := http.Handler(reverse)
+
+		handler := http.Handler(newReverseProxy(target))
 		if !item.public {
 			handler = authsvc.RequireTrustedAuth(handler)
 		}
-		proxy.Handle(http.MethodAny, item.prefix, httpx.NewPrefix(item.prefix, handler))
-		proxy.Handle(http.MethodAny, item.prefix+"/*", httpx.NewPrefix(item.prefix, handler))
+		prefixed := httpx.NewPrefix(item.prefix, handler)
+		proxy.Handle(http.MethodAny, item.prefix, prefixed)
+		proxy.Handle(http.MethodAny, item.prefix+"/*", prefixed)
 	}
 
-	handler := httpx.NewMux()
-	handler.HandleFunc(http.MethodGet, "/health", func(w http.ResponseWriter, r *http.Request) error {
+	mux := httpx.NewMux()
+	mux.HandleFunc(http.MethodGet, "/health", func(w http.ResponseWriter, r *http.Request) error {
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": cfg.ServiceName})
 		return nil
 	})
-	handler.Handle(http.MethodAny, "/", authsvc.TrustedPrincipal(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		proxy.ServeHTTP(w, r)
-	})))
+	mux.Handle(http.MethodAny, "/", authsvc.TrustedPrincipal(proxy))
 
-	if err := app.Run(cfg, app.Wrap(handler, cfg)); err != nil {
+	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
 		log.Fatalf("gateway: %v", err)
 	}
 }
@@ -72,12 +68,32 @@ type route struct {
 	public bool
 }
 
+func routes(cfg config.Config) []route {
+	return []route{
+		{prefix: "/auth", target: cfg.AuthServiceURL, public: true},
+		{prefix: "/chatbot", target: cfg.ContentURL, public: true},
+		{prefix: "/categories", target: cfg.ContentURL, public: true},
+		{prefix: "/localities", target: cfg.ContentURL, public: true},
+		{prefix: "/posts", target: cfg.ContentURL, public: true},
+		{prefix: "/incidents", target: cfg.ContentURL, public: true},
+		{prefix: "/portal", target: cfg.ContentURL, public: true},
+		{prefix: "/pages", target: cfg.ContentURL, public: true},
+		{prefix: "/marketplace", target: cfg.MarketplaceURL, public: true},
+		{prefix: "/classifieds", target: cfg.ModerationURL, public: true},
+		{prefix: "/businesses", target: cfg.ModerationURL, public: true},
+		{prefix: "/submissions", target: cfg.ModerationURL, public: false},
+		{prefix: "/notifications", target: cfg.ModerationURL, public: false},
+		{prefix: "/editor", target: cfg.ModerationURL, public: false},
+		{prefix: "/content", target: cfg.ContentURL, public: true},
+	}
+}
+
 func newReverseProxy(target *url.URL) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
 		Transport: &http.Transport{
-			MaxIdleConns:        200,
-			MaxIdleConnsPerHost: 50,
-			IdleConnTimeout:     90 * time.Second,
+			MaxIdleConns:        maxIdleConnections,
+			MaxIdleConnsPerHost: maxIdlePerHost,
+			IdleConnTimeout:     idleConnectionExpiry,
 		},
 		Rewrite: func(request *httputil.ProxyRequest) {
 			request.SetURL(target)

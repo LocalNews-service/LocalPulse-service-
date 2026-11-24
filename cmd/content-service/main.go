@@ -1,4 +1,3 @@
-// Usługa treści: artykuły, kategorie, miejscowości, sekcje portalu i strony informacyjne.
 package main
 
 import (
@@ -26,10 +25,8 @@ func main() {
 	}
 	defer pool.Close()
 
-	content := repo.NewContent(pool.Pool)
-	portal := repo.NewPortal(pool.Pool)
-	handlers := contentsvc.NewHandlers(content, portal)
-	chatbot := chatbotsvc.NewHandlers(content, portal)
+	handlers := contentsvc.NewHandlers(repo.NewContent(pool.Pool), repo.NewPortal(pool.Pool))
+	chatbot := chatbotsvc.NewHandlers(repo.NewSubmissions(pool.Pool))
 
 	mux := httpx.NewMux()
 	mux.HandleFunc(http.MethodGet, "/categories", handlers.Categories)
@@ -55,9 +52,10 @@ func main() {
 	editor.HandleFunc(http.MethodGet, "/site-pages", handlers.EditorSitePages)
 	editor.HandleFunc(http.MethodGet, "/site-pages/:slug", handlers.EditorSitePage)
 	editor.HandleFunc(http.MethodPut, "/site-pages/:slug", handlers.UpsertSitePage)
-	mux.Handle(http.MethodAny, "/editor", httpx.NewPrefix("/editor", authsvc.RequireTrustedEditor(editor)))
-	mux.Handle(http.MethodAny, "/editor/*", httpx.NewPrefix("/editor", authsvc.RequireTrustedEditor(editor)))
 
+	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
+	mux.Handle(http.MethodAny, "/editor", editorHandler)
+	mux.Handle(http.MethodAny, "/editor/*", editorHandler)
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
 	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {

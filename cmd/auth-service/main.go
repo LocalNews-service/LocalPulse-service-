@@ -1,4 +1,3 @@
-// Usługa uwierzytelniania: rejestracja, logowanie, sesje i profile użytkowników.
 package main
 
 import (
@@ -34,9 +33,7 @@ func main() {
 	mux.HandleFunc(http.MethodPost, "/auth/logout", handlers.Logout)
 	mux.HandleFunc(http.MethodGet, "/auth/me", handlers.Me)
 	mux.HandleFunc(http.MethodGet, "/auth/session", handlers.Session)
-	mux.Handle(http.MethodGet, "/internal/session", middleware.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = handlers.Session(w, r)
-	})))
+	mux.Handle(http.MethodGet, "/internal/session", middleware.RequireAuth(httpx.Handle(handlers.Session)))
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
 	if err := app.Run(cfg, app.Wrap(mux, cfg)); err != nil {
