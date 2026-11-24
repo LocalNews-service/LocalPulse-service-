@@ -16,7 +16,9 @@ const auth = useAuthStore();
 const toast = useToastStore();
 
 const isRegister = computed(() => route.query.mode === "register");
-const isEditor = computed(() => route.query.editor === "1");
+const isEditor = computed(
+  () => route.query.editor === "1" || route.path === "/red" || route.path.startsWith("/editor"),
+);
 const redirect = computed(() => {
   const value = route.query.redirect;
   return typeof value === "string" && isSafeRedirect(value) ? value : undefined;

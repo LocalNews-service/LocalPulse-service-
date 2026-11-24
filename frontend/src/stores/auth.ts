@@ -1,7 +1,13 @@
 import { computed, ref } from "vue";
 import { defineStore } from "pinia";
-import { currentUser, login as loginRequest, logout as logoutRequest, register as registerRequest } from "@/api/auth.api";
-import type { RegisterPayload } from "@/api/auth.api";
+import {
+  currentUser,
+  fetchSession,
+  login as loginRequest,
+  logout as logoutRequest,
+  register as registerRequest,
+} from "@/api/auth.api";
+import type { RegisterPayload, SessionInfo } from "@/api/auth.api";
 import { AUTH_STORAGE_KEYS, isApiSessionToken } from "@/lib/auth-redirects";
 import type { AuthSession, AuthUser } from "@/types";
 
@@ -48,7 +54,7 @@ export const useAuthStore = defineStore("auth", () => {
   const isLoading = ref(true);
   const initialized = ref(false);
 
-  const isAuthenticated = computed(() => Boolean(user.value && token.value));
+  const isAuthenticated = computed(() => Boolean(user.value));
   const isEditor = computed(() => user.value?.role === "editor");
   const isAdmin = computed(() => user.value?.role === "editor");
 
@@ -65,6 +71,26 @@ export const useAuthStore = defineStore("auth", () => {
     persistSession(null);
   }
 
+  function sessionUser(info: SessionInfo): AuthUser {
+    return {
+      id: info.userId,
+      email: info.email,
+      name: info.name,
+      role: info.role === "editor" ? "editor" : "user",
+    };
+  }
+
+  async function restoreFromCookie(): Promise<boolean> {
+    try {
+      const info = await fetchSession();
+      user.value = sessionUser(info);
+      token.value = token.value ?? "";
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function restore(): Promise<void> {
     if (initialized.value) return;
     initialized.value = true;
@@ -72,6 +98,7 @@ export const useAuthStore = defineStore("auth", () => {
     const stored = readStoredSession();
     if (!stored.token || !stored.user) {
       persistSession(null);
+      await restoreFromCookie();
       isLoading.value = false;
       return;
     }
@@ -83,6 +110,7 @@ export const useAuthStore = defineStore("auth", () => {
       persistSession({ token: stored.token, user: verified });
     } catch {
       clearSession();
+      await restoreFromCookie();
     } finally {
       isLoading.value = false;
     }
@@ -95,7 +123,11 @@ export const useAuthStore = defineStore("auth", () => {
   }
 
   async function register(payload: RegisterPayload) {
-    return registerRequest(payload);
+    const response = await registerRequest(payload);
+    if (response.token && response.user) {
+      setSession({ token: response.token, user: response.user });
+    }
+    return response;
   }
 
   async function logout(): Promise<void> {

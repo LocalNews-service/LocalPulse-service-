@@ -37,6 +37,17 @@ export function currentUser(token: string): Promise<AuthUser> {
   return request<{ user: AuthUser }>("/auth/me", { token }).then((response) => response.user);
 }
 
+export interface SessionInfo {
+  userId: string;
+  role: string;
+  email: string;
+  name?: string;
+}
+
+export function fetchSession(): Promise<SessionInfo> {
+  return request<SessionInfo>("/auth/session");
+}
+
 export function logout(token: string): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>("/auth/logout", { method: "POST", token });
 }

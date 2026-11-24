@@ -44,6 +44,14 @@ export function getLoginUrl(options?: {
   return `${LOGIN_PATH}?${params.toString()}`;
 }
 
+export function getEditorLoginUrl(redirect?: string | null): string {
+  return getLoginUrl({
+    mode: "login",
+    editor: true,
+    redirect: redirect && isSafeRedirect(redirect) ? redirect : undefined,
+  });
+}
+
 export function resolveLegacyCmsPath(path: string): string {
   if (path === "/usercms" || path === "/usercms/") {
     return "/user";
