@@ -354,6 +354,35 @@ func (h *Handlers) SetStatus(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (h *Handlers) Reserve(w http.ResponseWriter, r *http.Request) error {
+	principal, ok := auth.PrincipalFrom(r.Context())
+	if !ok {
+		return httpx.Unauthorized("Wymagane logowanie")
+	}
+
+	ad, err := h.repo.Reserve(r.Context(), httpx.PathParam(r, "id"))
+	if err != nil {
+		return marketplaceError(err)
+	}
+
+	if ad.UserID != principal.UserID {
+		title := "Oferta została zarezerwowana"
+		if ad.Status != "RESERVED" {
+			title = "Rezerwacja została anulowana"
+		}
+		_, _ = h.notify.Notify(r.Context(), ad.UserID, model.NotificationPayload{
+			Type:    "SYSTEM",
+			Title:   title,
+			Message: ad.Title,
+			Link:    linkPointer("/marketplace/ads/" + ad.ID),
+			ActorID: &principal.UserID,
+		})
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, ad)
+	return nil
+}
+
 type promotionRequest struct {
 	Plan string `json:"plan"`
 }
@@ -401,7 +430,7 @@ func (h *Handlers) ToggleFavorite(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"favorite": favorite})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"isFavorite": favorite})
 	return nil
 }
 
@@ -432,7 +461,15 @@ func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) error {
 		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "content", Message: "Treść jest wymagana"})
 	}
 
-	comment, err := h.repo.Comment(r.Context(), principal.UserID, httpx.PathParam(r, "id"), strings.TrimSpace(payload.Content))
+	ad, err := h.repo.ByID(r.Context(), httpx.PathParam(r, "id"))
+	if err != nil {
+		return marketplaceError(err)
+	}
+	if ad.Type != communityAdType {
+		return httpx.BadRequest("Komentarze są dostępne tylko przy ogłoszeniach grzecznościowych", httpx.FieldDetail{Field: "type", Message: "COMMENTS_DISABLED"})
+	}
+
+	comment, err := h.repo.Comment(r.Context(), principal.UserID, ad.ID, strings.TrimSpace(payload.Content))
 	if err != nil {
 		return err
 	}
@@ -460,7 +497,15 @@ func (h *Handlers) React(w http.ResponseWriter, r *http.Request) error {
 		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "type", Message: "Typ reakcji jest wymagany"})
 	}
 
-	if err := h.repo.React(r.Context(), principal.UserID, httpx.PathParam(r, "id"), reactionType); err != nil {
+	ad, err := h.repo.ByID(r.Context(), httpx.PathParam(r, "id"))
+	if err != nil {
+		return marketplaceError(err)
+	}
+	if ad.Type != communityAdType {
+		return httpx.BadRequest("Reakcje są dostępne tylko przy ogłoszeniach grzecznościowych", httpx.FieldDetail{Field: "type", Message: "REACTIONS_DISABLED"})
+	}
+
+	if err := h.repo.React(r.Context(), principal.UserID, ad.ID, reactionType); err != nil {
 		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -484,20 +529,28 @@ func (h *Handlers) SendMessage(w http.ResponseWriter, r *http.Request) error {
 	if err := httpx.DecodeJSON(r, &payload); err != nil {
 		return err
 	}
-	if strings.TrimSpace(payload.ReceiverID) == "" {
-		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "receiverId", Message: "Odbiorca jest wymagany"})
+	receiverID := strings.TrimSpace(payload.ReceiverID)
+	if receiverID == "" && payload.AdID != nil && strings.TrimSpace(*payload.AdID) != "" {
+		ad, err := h.repo.ByID(r.Context(), strings.TrimSpace(*payload.AdID))
+		if err != nil {
+			return marketplaceError(err)
+		}
+		receiverID = ad.UserID
+	}
+	if receiverID == "" {
+		return httpx.NewError(http.StatusBadRequest, "NO_RECEIVER", "Brak odbiorcy")
 	}
 	if strings.TrimSpace(payload.Message) == "" && payload.ImageURL == nil {
 		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "message", Message: "Treść jest wymagana"})
 	}
 
-	message, err := h.repo.SendMessage(r.Context(), principal.UserID, payload.ReceiverID,
+	message, err := h.repo.SendMessage(r.Context(), principal.UserID, receiverID,
 		payload.AdID, strings.TrimSpace(payload.Message), payload.ImageURL)
 	if err != nil {
 		return err
 	}
 
-	_, _ = h.notify.Notify(r.Context(), payload.ReceiverID, model.NotificationPayload{
+	_, _ = h.notify.Notify(r.Context(), receiverID, model.NotificationPayload{
 		Type:    "marketplace_message",
 		Title:   "Nowa wiadomość",
 		Message: truncateMessage(message.Message),
@@ -578,6 +631,7 @@ func (h *Handlers) CreateReview(w http.ResponseWriter, r *http.Request) error {
 }
 
 type reportRequest struct {
+	AdID   *string `json:"adId"`
 	Reason string  `json:"reason"`
 	Note   *string `json:"note"`
 }
@@ -598,7 +652,15 @@ func (h *Handlers) CreateReport(w http.ResponseWriter, r *http.Request) error {
 		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "reason", Message: "Powód jest wymagany"})
 	}
 
-	id, status, err := h.repo.CreateReport(r.Context(), principal.UserID, httpx.PathParam(r, "id"), reason, payload.Note)
+	adID := httpx.PathParam(r, "id")
+	if adID == "" && payload.AdID != nil {
+		adID = strings.TrimSpace(*payload.AdID)
+	}
+	if adID == "" {
+		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "adId", Message: "Ogłoszenie jest wymagane"})
+	}
+
+	id, status, err := h.repo.CreateReport(r.Context(), principal.UserID, adID, reason, payload.Note)
 	if err != nil {
 		return err
 	}
@@ -647,7 +709,7 @@ func (h *Handlers) Follow(w http.ResponseWriter, r *http.Request) error {
 	if err := h.repo.Follow(r.Context(), principal.UserID, httpx.PathParam(r, "userId")); err != nil {
 		return err
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"following": true})
 	return nil
 }
 
@@ -659,7 +721,7 @@ func (h *Handlers) Unfollow(w http.ResponseWriter, r *http.Request) error {
 	if err := h.repo.Unfollow(r.Context(), principal.UserID, httpx.PathParam(r, "userId")); err != nil {
 		return err
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"following": false})
 	return nil
 }
 
