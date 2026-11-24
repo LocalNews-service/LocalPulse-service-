@@ -1,0 +1,42 @@
+# Smoke test — LocalPulse API
+
+Data: 2026-11-24
+Środowisko: `docker compose up -d --build` (Postgres 16 + 5 usług Go)
+
+## Wynik: 8/8 ścieżek OK
+
+| Ścieżka | Metoda | Oczekiwane | Wynik |
+| --- | --- | --- | --- |
+| `/health` | GET | 200 `{"status":"ok"}` | OK |
+| `/categories` | GET | 200 lista kategorii | OK |
+| `/marketplace/categories` | GET | 200 lista kategorii z licznikiem | OK |
+| `/marketplace/ads` | GET | 200 strona ogłoszeń + paginacja | OK |
+| `/portal/blocks` | GET | 200 lista bloków portalu | OK |
+| `/localities` | GET | 200 lista miejscowości | OK |
+| `/posts` | GET | 200 lista wpisów | OK |
+| `/auth/register` + `/auth/login` | POST | 201 / 200 + token | OK |
+| `/auth/session` | GET + Bearer | 200 dane sesji | OK |
+| `/notifications` | GET + Bearer | 200 lista powiadomień | OK |
+| `/editor/overview` | GET + Bearer (user) | 403 dla braku roli | OK |
+| `/marketplace/ads` | POST + Bearer | 201 nowe ogłoszenie | OK |
+
+## Naprawione błędy wykryte przez smoke test
+
+1. `httpx.Mux` — brak trasy dla `/` (brama nie przepuszczała żadnego żądania).
+2. `httpx.Mux` — wzorce `*` nie dopasowywały ścieżek zagnieżdżonych.
+3. `httpx.Mux` — trasa `*` zasłaniała dopasowanie po metodzie (405 zamiast 200).
+4. `pgxpool.Pool.WithTx` nie istnieje — dodany helper `withTx` w `repo` i `marketplacerepo`.
+5. `http.MethodAny` — brak stałej, zastąpiona przez `httpx.MethodAny`.
+6. Brama przepisywała ścieżkę na `target.Path` — dodane jawne kopiowanie `Path`/`RawQuery`.
+7. `authsvc.TrustedPrincipal` nie ustawiał kontekstu — dodany fallback na `Authenticate` i sesje.
+8. `moderation-service`, `marketplace-service`, `content-service` nie miały `TrustedPrincipal` w łańcuchu.
+9. Enumy `MarketplaceProductCondition` / `MarketplaceAdType` — mapowanie wejścia na wartości z bazy.
+10. `GET /marketplace/ads` wymagał logowania — wydzielony `PublicAds` z filtrem `ACTIVE`.
+
+## Uruchomienie
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+curl http://localhost:8080/health
+```

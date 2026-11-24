@@ -296,7 +296,7 @@ type CreateInput struct {
 
 func (r *Repo) Create(ctx context.Context, input CreateInput) (model.MarketplaceAd, error) {
 	var id string
-	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
+	err := withTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO "MarketplaceAd" (id, title, description, price, "isNegotiable", condition, city, lat, lng,
 				"categoryId", subcategory, "userId", type, "videoUrl", "pickupPersonal", "shippingAvailable",
@@ -407,7 +407,7 @@ func (r *Repo) Update(ctx context.Context, id string, input UpdateInput) (model.
 	}
 	sets = append(sets, `"updatedAt" = now()`)
 
-	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
+	err := withTx(ctx, r.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE "MarketplaceAd" SET `+strings.Join(sets, ", ")+` WHERE id = $1`, args...)
 		if err != nil {
 			return err
@@ -460,6 +460,19 @@ func (r *Repo) SetPromotion(ctx context.Context, id, plan string, until time.Tim
 		return model.MarketplaceAd{}, ErrNotFound
 	}
 	return r.ByID(ctx, id)
+}
+
+func withTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func replaceImages(ctx context.Context, tx pgx.Tx, adID string, images []string) error {

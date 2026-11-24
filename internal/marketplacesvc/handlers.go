@@ -99,6 +99,49 @@ func (h *Handlers) MyAds(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (h *Handlers) PublicAds(w http.ResponseWriter, r *http.Request) error {
+	query := r.URL.Query()
+	page := intQuery(query.Get("page"), defaultPage)
+	limit := intQuery(query.Get("limit"), defaultPageLimit)
+	if limit > maxPageLimit {
+		limit = maxPageLimit
+	}
+
+	filters := marketplacerepo.Filters{
+		Status:      "ACTIVE",
+		Type:        upperQuery(query.Get("type")),
+		CategoryID:  query.Get("categoryId"),
+		City:        query.Get("city"),
+		Condition:   upperQuery(query.Get("condition")),
+		Search:      strings.TrimSpace(query.Get("q")),
+		SortBy:      query.Get("sort"),
+		HasImage:    httpx.QueryFlag(r, "hasImage"),
+		MinPrice:    floatQuery(query.Get("minPrice")),
+		MaxPrice:    floatQuery(query.Get("maxPrice")),
+		UserLat:     floatQuery(query.Get("lat")),
+		UserLng:     floatQuery(query.Get("lng")),
+		Radius:      floatQuery(query.Get("radius")),
+		Limit:       limit,
+		Offset:      (page - 1) * limit,
+	}
+
+	ads, total, err := h.repo.List(r.Context(), filters)
+	if err != nil {
+		return err
+	}
+
+	httpx.WriteJSON(w, http.StatusOK, model.MarketplaceAdList{
+		Data: ads,
+		Pagination: model.MarketplacePagination{
+			Total:      total,
+			Page:       page,
+			Limit:      limit,
+			TotalPages: pages(total, limit),
+		},
+	})
+	return nil
+}
+
 func (h *Handlers) Ad(w http.ResponseWriter, r *http.Request) error {
 	ad, err := h.repo.ByID(r.Context(), httpx.PathParam(r, "id"))
 	if err != nil {
@@ -751,20 +794,32 @@ func boolValue(value *bool) bool {
 func conditionOr(condition string) string {
 	value := strings.ToUpper(strings.TrimSpace(condition))
 	switch value {
-	case "NEW", "LIKE_NEW", "GOOD", "USED", "FOR_PARTS":
+	case "NEW", "USED_LIKE_NEW", "USED_GOOD", "USED_FAIR", "DAMAGED", "NOT_APPLICABLE":
 		return value
+	case "LIKE_NEW":
+		return "USED_LIKE_NEW"
+	case "GOOD", "USED":
+		return "USED_GOOD"
+	case "FOR_PARTS":
+		return "DAMAGED"
 	default:
-		return "USED"
+		return "USED_GOOD"
 	}
 }
 
 func typeOr(adType string) string {
 	value := strings.ToUpper(strings.TrimSpace(adType))
 	switch value {
-	case "OFFER", "WANTED", "FREE", "EXCHANGE":
+	case "SELL", "BUY", "COMMUNITY":
 		return value
+	case "OFFER":
+		return "SELL"
+	case "WANTED":
+		return "BUY"
+	case "FREE", "EXCHANGE":
+		return "COMMUNITY"
 	default:
-		return "OFFER"
+		return "SELL"
 	}
 }
 

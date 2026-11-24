@@ -1,6 +1,7 @@
 package modsvc
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -31,8 +32,11 @@ func (h *Handlers) MarkNotificationRead(w http.ResponseWriter, r *http.Request) 
 	}
 
 	notification, err := h.notifications.MarkRead(r.Context(), principal.UserID, httpx.PathParam(r, "id"))
+	if errors.Is(err, repo.ErrNotFound) {
+		return httpx.NotFound("Powiadomienie nie znalezione")
+	}
 	if err != nil {
-		return notFound(err, "Powiadomienie nie znalezione")
+		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, notification)
 	return nil

@@ -49,24 +49,37 @@ func (m *Middleware) OptionalAuth(next http.Handler) http.Handler {
 	})
 }
 
-func TrustedPrincipal(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		userID := strings.TrimSpace(r.Header.Get("X-User-Id"))
-		if userID == "" {
-			next.ServeHTTP(w, r)
-			return
-		}
+func TrustedPrincipal(service *Service) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userID := strings.TrimSpace(r.Header.Get("X-User-Id"))
+			if userID == "" {
+				if session, user, err := service.Authenticate(r.Context(), auth.BearerToken(r.Header.Get("Authorization"))); err == nil {
+					userID = user.ID
+					r.Header.Set("X-User-Id", user.ID)
+					r.Header.Set("X-User-Role", string(session.Role))
+				}
+			}
+			serveTrusted(next, w, r, userID)
+		})
+	}
+}
+
+func serveTrusted(next http.Handler, w http.ResponseWriter, r *http.Request, userID string) {
+	if userID == "" {
+		next.ServeHTTP(w, r)
+		return
+	}
 		role := auth.RoleUser
 		if strings.EqualFold(r.Header.Get("X-User-Role"), string(auth.RoleEditor)) {
 			role = auth.RoleEditor
 		}
-		principal := auth.Principal{
-			UserID: userID,
-			Role:   role,
-			Token:  auth.BearerToken(r.Header.Get("Authorization")),
-		}
-		next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
-	})
+	principal := auth.Principal{
+		UserID: userID,
+		Role:   role,
+		Token:  auth.BearerToken(r.Header.Get("Authorization")),
+	}
+	next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
 }
 
 func RequireTrustedAuth(next http.Handler) http.Handler {
