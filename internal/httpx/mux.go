@@ -62,22 +62,22 @@ func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if route.method != MethodAny {
 			continue
 		}
-		if _, ok := matchRoute(route, requestSegments); !ok {
+		params, ok := matchRoute(route, requestSegments)
+		if !ok {
 			continue
 		}
-		route.handler.ServeHTTP(w, r)
+		route.handler.ServeHTTP(w, r.WithContext(WithParams(r.Context(), params)))
 		return
 	}
 
-	if m.hasPath(r) {
+	if m.hasPath(requestSegments) {
 		WriteError(w, NewError(http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Metoda niedozwolona"))
 		return
 	}
 	WriteError(w, NotFound("Nie znaleziono zasobu"))
 }
 
-func (m *Mux) hasPath(r *http.Request) bool {
-	requestSegments := splitPath(r.URL.Path)
+func (m *Mux) hasPath(requestSegments []string) bool {
 	for _, route := range m.routes {
 		if _, ok := matchRoute(route, requestSegments); ok {
 			return true
@@ -117,6 +117,18 @@ func splitPath(path string) []string {
 	return strings.Split(trimmed, "/")
 }
 
+func isParam(segment string) bool {
+	if len(segment) < 2 || !strings.HasPrefix(segment, ":") {
+		return false
+	}
+	for _, char := range segment[1:] {
+		if (char < 'a' || char > 'z') && (char < 'A' || char > 'Z') && (char < '0' || char > '9') {
+			return false
+		}
+	}
+	return true
+}
+
 func matchSegments(pattern, request []string) (map[string]string, bool) {
 	if len(pattern) == 0 {
 		return map[string]string{}, true
@@ -127,7 +139,7 @@ func matchSegments(pattern, request []string) (map[string]string, bool) {
 
 	params := make(map[string]string, 2)
 	for index, segment := range pattern {
-		if strings.HasPrefix(segment, ":") {
+		if isParam(segment) {
 			if request[index] == "" {
 				return nil, false
 			}

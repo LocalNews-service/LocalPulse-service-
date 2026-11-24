@@ -52,34 +52,35 @@ func (m *Middleware) OptionalAuth(next http.Handler) http.Handler {
 func TrustedPrincipal(service *Service) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			userID := strings.TrimSpace(r.Header.Get("X-User-Id"))
-			if userID == "" {
-				if session, user, err := service.Authenticate(r.Context(), auth.BearerToken(r.Header.Get("Authorization"))); err == nil {
-					userID = user.ID
-					r.Header.Set("X-User-Id", user.ID)
-					r.Header.Set("X-User-Role", string(session.Role))
-				}
+			if _, ok := auth.PrincipalFrom(r.Context()); ok {
+				next.ServeHTTP(w, r)
+				return
 			}
-			serveTrusted(next, w, r, userID)
+
+			token := RequestToken(r)
+			if token == "" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			session, user, err := service.Authenticate(r.Context(), token)
+			if err != nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			r.Header.Set("X-User-Id", user.ID)
+			r.Header.Set("X-User-Role", string(session.Role))
+			principal := auth.Principal{
+				UserID: user.ID,
+				Email:  user.Email,
+				Name:   user.Name,
+				Role:   session.Role,
+				Token:  token,
+			}
+			next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
 		})
 	}
-}
-
-func serveTrusted(next http.Handler, w http.ResponseWriter, r *http.Request, userID string) {
-	if userID == "" {
-		next.ServeHTTP(w, r)
-		return
-	}
-		role := auth.RoleUser
-		if strings.EqualFold(r.Header.Get("X-User-Role"), string(auth.RoleEditor)) {
-			role = auth.RoleEditor
-		}
-	principal := auth.Principal{
-		UserID: userID,
-		Role:   role,
-		Token:  auth.BearerToken(r.Header.Get("Authorization")),
-	}
-	next.ServeHTTP(w, r.WithContext(auth.WithPrincipal(r.Context(), principal)))
 }
 
 func RequireTrustedAuth(next http.Handler) http.Handler {
@@ -104,7 +105,7 @@ func RequireTrustedEditor(next http.Handler) http.Handler {
 }
 
 func (m *Middleware) principal(r *http.Request) (auth.Principal, error) {
-	token := auth.BearerToken(r.Header.Get("Authorization"))
+	token := RequestToken(r)
 	if token == "" {
 		return auth.Principal{}, httpx.Unauthorized("Wymagane logowanie")
 	}
@@ -122,6 +123,6 @@ func (m *Middleware) principal(r *http.Request) (auth.Principal, error) {
 		Email:  user.Email,
 		Name:   user.Name,
 		Role:   session.Role,
-		Token:  token,
+		Token:  strings.TrimSpace(token),
 	}, nil
 }

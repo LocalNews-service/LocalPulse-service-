@@ -18,6 +18,7 @@ type Config struct {
 	MarketplaceURL string
 	AllowedOrigins []string
 	SessionTTL     time.Duration
+	CookieSecure   bool
 	RecaptchaKey   string
 	RecaptchaScore float64
 	OpenRouterKey  string
@@ -46,6 +47,7 @@ func Load(serviceName string) (Config, error) {
 		MarketplaceURL: env("MARKETPLACE_SERVICE_URL", "http://127.0.0.1:8084"),
 		AllowedOrigins: splitList(env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
 		SessionTTL:     envDuration("SESSION_TTL", defaultSessionTTL),
+		CookieSecure:   envBool("SESSION_COOKIE_SECURE", false),
 		RecaptchaKey:   env("RECAPTCHA_SECRET_KEY", ""),
 		RecaptchaScore: envFloat("RECAPTCHA_MIN_SCORE", defaultRecaptcha),
 		OpenRouterKey:  env("OPENROUTER_API_KEY", ""),
