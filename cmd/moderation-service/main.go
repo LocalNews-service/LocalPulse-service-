@@ -72,7 +72,7 @@ func main() {
 	editor.HandleFunc(http.MethodGet, "/businesses", handlers.EditorBusinesses)
 	editor.HandleFunc(http.MethodPost, "/businesses/:id/review", handlers.ReviewBusiness)
 	editor.HandleFunc(http.MethodPatch, "/businesses/:id", handlers.PromoteBusiness)
-	editor.HandleFunc(http.MethodPost, "/publish", handlers.PublishPost)
+	editor.HandleFunc(http.MethodPost, "/submissions/:id/publish", handlers.PublishPost)
 
 	mux := httpx.NewMux()
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
