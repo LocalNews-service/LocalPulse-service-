@@ -1,25 +1,23 @@
-// Package auth zawiera wspólne typy sesji i tokenów używane przez bramę oraz
-// serwisy wewnętrzne LocalPulse.
 package auth
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"strings"
 	"time"
 )
 
-// Role to rola użytkownika w systemie.
 type Role string
 
-// Dostępne role.
 const (
 	RoleUser   Role = "USER"
 	RoleEditor Role = "EDITOR"
 )
 
-// ClientRole zwraca rolę w formacie używanym przez frontend.
+const tokenPrefix = "lp_"
+
 func (r Role) ClientRole() string {
 	if r == RoleEditor {
 		return "editor"
@@ -27,7 +25,6 @@ func (r Role) ClientRole() string {
 	return "user"
 }
 
-// Principal opisuje zalogowanego użytkownika w kontekście żądania.
 type Principal struct {
 	UserID string
 	Email  string
@@ -36,12 +33,10 @@ type Principal struct {
 	Token  string
 }
 
-// IsEditor informuje, czy użytkownik jest redaktorem.
 func (p Principal) IsEditor() bool {
 	return p.Role == RoleEditor
 }
 
-// Session opisuje sesję w bazie danych.
 type Session struct {
 	Token     string
 	UserID    string
@@ -49,33 +44,38 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
-// Expired informuje, czy sesja wygasła.
 func (s Session) Expired(now time.Time) bool {
 	return !s.ExpiresAt.After(now)
 }
 
-// NewToken generuje token sesji w formacie lp_<32 znaki hex>.
 func NewToken() (string, error) {
 	buffer := make([]byte, 16)
 	if _, err := rand.Read(buffer); err != nil {
 		return "", err
 	}
-	return "lp_" + hex.EncodeToString(buffer), nil
+	return tokenPrefix + hex.EncodeToString(buffer), nil
 }
 
-// BearerToken wyciąga token z nagłówka Authorization.
 func BearerToken(header string) string {
 	if !strings.HasPrefix(header, "Bearer ") {
 		return ""
 	}
 	token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
-	if !strings.HasPrefix(token, "lp_") {
+	if !strings.HasPrefix(token, tokenPrefix) {
 		return ""
 	}
 	return token
 }
 
-// ConstantTimeEqual porównuje dwa łańcuchy w stałym czasie.
 func ConstantTimeEqual(left, right string) bool {
 	return subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
+}
+
+func HashPassword(password string) string {
+	sum := sha256.Sum256([]byte(password))
+	return hex.EncodeToString(sum[:])
+}
+
+func VerifyPassword(hash, password string) bool {
+	return ConstantTimeEqual(hash, HashPassword(password))
 }

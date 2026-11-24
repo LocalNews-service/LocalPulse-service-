@@ -10,17 +10,14 @@ import (
 	"github.com/localpulse/service/internal/repo"
 )
 
-// Middleware udostępnia ochronę tras dla serwisu uwierzytelniania.
 type Middleware struct {
 	service *Service
 }
 
-// NewMiddleware tworzy middleware dla podanego serwisu.
 func NewMiddleware(service *Service) *Middleware {
 	return &Middleware{service: service}
 }
 
-// RequireAuth wymaga poprawnej sesji i zapisuje użytkownika w kontekście.
 func (m *Middleware) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		principal, err := m.principal(r)
@@ -32,7 +29,6 @@ func (m *Middleware) RequireAuth(next http.Handler) http.Handler {
 	})
 }
 
-// RequireEditor wymaga zalogowanego redaktora.
 func (m *Middleware) RequireEditor(next http.Handler) http.Handler {
 	return m.RequireAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		principal, _ := auth.PrincipalFrom(r.Context())
@@ -44,7 +40,6 @@ func (m *Middleware) RequireEditor(next http.Handler) http.Handler {
 	}))
 }
 
-// OptionalAuth dodaje użytkownika do kontekstu, jeśli token jest poprawny.
 func (m *Middleware) OptionalAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if principal, err := m.principal(r); err == nil {
@@ -54,10 +49,9 @@ func (m *Middleware) OptionalAuth(next http.Handler) http.Handler {
 	})
 }
 
-// TrustedPrincipal odczytuje użytkownika przekazanego przez bramę.
 func TrustedPrincipal(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		userID := r.Header.Get("X-User-Id")
+		userID := strings.TrimSpace(r.Header.Get("X-User-Id"))
 		if userID == "" {
 			next.ServeHTTP(w, r)
 			return
@@ -75,7 +69,6 @@ func TrustedPrincipal(next http.Handler) http.Handler {
 	})
 }
 
-// RequireTrustedAuth wymaga użytkownika przekazanego przez bramę.
 func RequireTrustedAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ok := auth.PrincipalFrom(r.Context()); !ok {
@@ -86,7 +79,6 @@ func RequireTrustedAuth(next http.Handler) http.Handler {
 	})
 }
 
-// RequireTrustedEditor wymaga redaktora przekazanego przez bramę.
 func RequireTrustedEditor(next http.Handler) http.Handler {
 	return RequireTrustedAuth(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		principal, _ := auth.PrincipalFrom(r.Context())

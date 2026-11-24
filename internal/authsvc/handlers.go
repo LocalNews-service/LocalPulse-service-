@@ -3,6 +3,7 @@ package authsvc
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 
@@ -13,18 +14,15 @@ import (
 	"github.com/localpulse/service/internal/validate"
 )
 
-// Handlers to warstwa HTTP serwisu uwierzytelniania.
 type Handlers struct {
 	service   *Service
 	recaptcha RecaptchaVerifier
 }
 
-// RecaptchaVerifier weryfikuje tokeny Google reCAPTCHA.
 type RecaptchaVerifier interface {
 	Verify(ctx context.Context, token, remoteIP string) error
 }
 
-// NewHandlers tworzy handlery uwierzytelniania.
 func NewHandlers(service *Service, recaptcha RecaptchaVerifier) *Handlers {
 	return &Handlers{service: service, recaptcha: recaptcha}
 }
@@ -53,7 +51,6 @@ type authResponse struct {
 	User    model.ClientUser `json:"user"`
 }
 
-// Register obsługuje POST /auth/register.
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) error {
 	var payload registerRequest
 	if err := httpx.DecodeJSON(r, &payload); err != nil {
@@ -64,32 +61,22 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	errors := &validate.Errors{}
-	errors.Required("name", payload.Name, 2, "Imię musi mieć minimum 2 znaki")
-	errors.MaxLength("name", payload.Name, 50, "Imię jest za długie")
-	errors.Email("email", payload.Email)
-	errors.PasswordStrength("password", payload.Password)
-	if payload.Password != payload.ConfirmPassword {
-		errors.Add("confirmPassword", "Hasła nie są identyczne")
-	}
-	if !acceptedTerms(payload.AcceptTerms) {
-		errors.Add("acceptTerms", "Musisz zaakceptować regulamin")
-	}
-	if !errors.Empty() {
-		return &httpx.APIError{
-			Status:  http.StatusBadRequest,
-			Code:    "VALIDATION_ERROR",
-			Message: "Błąd walidacji",
-			Details: toDetails(errors),
-		}
+	if details := validateRegistration(payload); len(details) > 0 {
+		return validationError("Błąd walidacji", details)
 	}
 
 	role := auth.RoleUser
-	if strings.EqualFold(payload.Role, "editor") {
+	if strings.EqualFold(strings.TrimSpace(payload.Role), "editor") {
 		role = auth.RoleEditor
 	}
 
-	user, session, err := h.service.Register(r.Context(), strings.TrimSpace(payload.Name), normalizeEmail(payload.Email), payload.Password, role)
+	user, session, err := h.service.Register(
+		r.Context(),
+		strings.TrimSpace(payload.Name),
+		normalizeEmail(payload.Email),
+		payload.Password,
+		role,
+	)
 	if errors.Is(err, ErrEmailExists) {
 		return httpx.NewError(http.StatusConflict, "EMAIL_EXISTS", "Konto z tym adresem email już istnieje")
 	}
@@ -106,7 +93,6 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// Login obsługuje POST /auth/login.
 func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) error {
 	var payload loginRequest
 	if err := httpx.DecodeJSON(r, &payload); err != nil {
@@ -117,20 +103,16 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	errors := &validate.Errors{}
-	errors.Email("email", payload.Email)
-	errors.Required("password", payload.Password, 8, "Hasło musi mieć minimum 8 znaków")
-	errors.MaxLength("password", payload.Password, 128, "Hasło jest za długie")
-	if !errors.Empty() {
-		return &httpx.APIError{
-			Status:  http.StatusBadRequest,
-			Code:    "VALIDATION_ERROR",
-			Message: "Błąd walidacji",
-			Details: toDetails(errors),
-		}
+	if details := validateLogin(payload); len(details) > 0 {
+		return validationError("Błąd walidacji", details)
 	}
 
-	user, session, err := h.service.Login(r.Context(), normalizeEmail(payload.Email), payload.Password, payload.Role == "editor")
+	user, session, err := h.service.Login(
+		r.Context(),
+		normalizeEmail(payload.Email),
+		payload.Password,
+		strings.EqualFold(strings.TrimSpace(payload.Role), "editor"),
+	)
 	switch {
 	case errors.Is(err, ErrInvalidCredentials):
 		return httpx.NewError(http.StatusUnauthorized, "INVALID_CREDENTIALS", "Nieprawidłowy email lub hasło")
@@ -144,14 +126,13 @@ func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// Me obsługuje GET /auth/me.
 func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) error {
 	principal, ok := auth.PrincipalFrom(r.Context())
 	if !ok {
 		return httpx.Unauthorized("Wymagane logowanie")
 	}
 
-	user, err := h.service.users.FindByID(r.Context(), principal.UserID)
+	user, err := h.service.UserByID(r.Context(), principal.UserID)
 	if errors.Is(err, repo.ErrNotFound) {
 		return httpx.Unauthorized("Sesja wygasła")
 	}
@@ -163,9 +144,11 @@ func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// Logout obsługuje POST /auth/logout.
 func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) error {
-	principal, _ := auth.PrincipalFrom(r.Context())
+	principal, ok := auth.PrincipalFrom(r.Context())
+	if !ok || principal.Token == "" {
+		return httpx.Unauthorized("Wymagane logowanie")
+	}
 	if err := h.service.Logout(r.Context(), principal.Token); err != nil {
 		return err
 	}
@@ -173,7 +156,6 @@ func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// Session obsługuje GET /auth/session dla bramy.
 func (h *Handlers) Session(w http.ResponseWriter, r *http.Request) error {
 	principal, ok := auth.PrincipalFrom(r.Context())
 	if !ok {
@@ -186,6 +168,38 @@ func (h *Handlers) Session(w http.ResponseWriter, r *http.Request) error {
 		"name":   principal.Name,
 	})
 	return nil
+}
+
+func validateRegistration(payload registerRequest) []httpx.FieldDetail {
+	errors := &validate.Errors{}
+	errors.Required("name", payload.Name, 2, "Imię musi mieć minimum 2 znaki")
+	errors.MaxLength("name", payload.Name, 50, "Imię jest za długie")
+	errors.Email("email", payload.Email)
+	errors.PasswordStrength("password", payload.Password)
+	if payload.Password != payload.ConfirmPassword {
+		errors.Add("confirmPassword", "Hasła nie są identyczne")
+	}
+	if !acceptedTerms(payload.AcceptTerms) {
+		errors.Add("acceptTerms", "Musisz zaakceptować regulamin")
+	}
+	return toDetails(errors)
+}
+
+func validateLogin(payload loginRequest) []httpx.FieldDetail {
+	errors := &validate.Errors{}
+	errors.Email("email", payload.Email)
+	errors.Required("password", payload.Password, 8, "Hasło musi mieć minimum 8 znaków")
+	errors.MaxLength("password", payload.Password, 128, "Hasło jest za długie")
+	return toDetails(errors)
+}
+
+func validationError(message string, details []httpx.FieldDetail) error {
+	return &httpx.APIError{
+		Status:  http.StatusBadRequest,
+		Code:    "VALIDATION_ERROR",
+		Message: message,
+		Details: details,
+	}
 }
 
 func acceptedTerms(value any) bool {
@@ -206,7 +220,12 @@ func normalizeEmail(email string) string {
 func clientIP(r *http.Request) string {
 	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
 		parts := strings.Split(forwarded, ",")
-		return strings.TrimSpace(parts[0])
+		if candidate := strings.TrimSpace(parts[0]); candidate != "" {
+			return candidate
+		}
+	}
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
 	}
 	return r.RemoteAddr
 }

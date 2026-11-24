@@ -1,4 +1,3 @@
-// Package authsvc implementuje mikroserwis uwierzytelniania.
 package authsvc
 
 import (
@@ -11,7 +10,6 @@ import (
 	"github.com/localpulse/service/internal/repo"
 )
 
-// Service realizuje logikę rejestracji, logowania i sesji.
 type Service struct {
 	users    *repo.Users
 	sessions *repo.Sessions
@@ -19,27 +17,21 @@ type Service struct {
 	now      func() time.Time
 }
 
-// NewService tworzy serwis uwierzytelniania.
 func NewService(users *repo.Users, sessions *repo.Sessions, ttl time.Duration) *Service {
 	return &Service{users: users, sessions: sessions, ttl: ttl, now: time.Now}
 }
 
-// WithClock podmienia zegar (używane w testach).
 func (s *Service) WithClock(clock func() time.Time) *Service {
 	s.now = clock
 	return s
 }
 
-// ErrEmailExists oznacza zajęty adres e-mail.
-var ErrEmailExists = errors.New("auth: email już istnieje")
+var (
+	ErrEmailExists        = errors.New("auth: email już istnieje")
+	ErrInvalidCredentials = errors.New("auth: nieprawidłowe dane")
+	ErrNotEditor          = errors.New("auth: brak uprawnień redaktora")
+)
 
-// ErrInvalidCredentials oznacza błędne dane logowania.
-var ErrInvalidCredentials = errors.New("auth: nieprawidłowe dane")
-
-// ErrNotEditor oznacza konto bez uprawnień redaktora.
-var ErrNotEditor = errors.New("auth: brak uprawnień redaktora")
-
-// Register tworzy konto i sesję.
 func (s *Service) Register(ctx context.Context, name, email, password string, role auth.Role) (model.User, auth.Session, error) {
 	if _, err := s.users.FindByEmail(ctx, email); err == nil {
 		return model.User{}, auth.Session{}, ErrEmailExists
@@ -59,7 +51,6 @@ func (s *Service) Register(ctx context.Context, name, email, password string, ro
 	return user, session, nil
 }
 
-// Login weryfikuje dane i tworzy sesję.
 func (s *Service) Login(ctx context.Context, email, password string, requireEditor bool) (model.User, auth.Session, error) {
 	user, err := s.users.FindByEmail(ctx, email)
 	if errors.Is(err, repo.ErrNotFound) {
@@ -82,9 +73,8 @@ func (s *Service) Login(ctx context.Context, email, password string, requireEdit
 	return user, session, nil
 }
 
-// Authenticate zwraca sesję dla tokenu, usuwając wygasłe wpisy.
 func (s *Service) Authenticate(ctx context.Context, token string) (auth.Session, model.User, error) {
-	session, _, err := s.sessions.Find(ctx, token)
+	session, err := s.sessions.Find(ctx, token)
 	if errors.Is(err, repo.ErrNotFound) {
 		return auth.Session{}, model.User{}, repo.ErrNotFound
 	}
@@ -104,9 +94,16 @@ func (s *Service) Authenticate(ctx context.Context, token string) (auth.Session,
 	return session, user, nil
 }
 
-// Logout usuwa sesję.
+func (s *Service) UserByID(ctx context.Context, id string) (model.User, error) {
+	return s.users.FindByID(ctx, id)
+}
+
 func (s *Service) Logout(ctx context.Context, token string) error {
 	return s.sessions.Delete(ctx, token)
+}
+
+func (s *Service) PurgeExpired(ctx context.Context) error {
+	return s.sessions.DeleteExpired(ctx, s.now())
 }
 
 func (s *Service) issue(ctx context.Context, user model.User) (auth.Session, error) {
