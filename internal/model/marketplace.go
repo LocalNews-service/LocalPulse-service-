@@ -132,6 +132,7 @@ type MarketplaceMessage struct {
 }
 
 type MarketplaceConversation struct {
+	UserID      string           `json:"-"`
 	User        *MarketplaceUser `json:"user"`
 	LastMessage string           `json:"lastMessage"`
 	CreatedAt   string           `json:"createdAt"`

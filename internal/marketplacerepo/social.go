@@ -123,6 +123,7 @@ func (r *Repo) Conversations(ctx context.Context, userID string) ([]model.Market
 			&conversation.LastMessage, &createdAt, &adID); err != nil {
 			return nil, err
 		}
+		conversation.UserID = otherID
 		conversation.User = buildUser(otherID, otherName, otherEmail, otherRole, otherCreated)
 		conversation.CreatedAt = createdAt.UTC().Format(time.RFC3339)
 		if adID != nil {

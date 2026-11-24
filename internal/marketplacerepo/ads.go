@@ -449,6 +449,19 @@ func (r *Repo) SetStatus(ctx context.Context, id, status string) (model.Marketpl
 	return r.ByID(ctx, id)
 }
 
+func (r *Repo) Reserve(ctx context.Context, id string) (model.MarketplaceAd, error) {
+	ad, err := r.ByID(ctx, id)
+	if err != nil {
+		return model.MarketplaceAd{}, err
+	}
+
+	next := "RESERVED"
+	if ad.Status == "RESERVED" {
+		next = "ACTIVE"
+	}
+	return r.SetStatus(ctx, id, next)
+}
+
 func (r *Repo) SetPromotion(ctx context.Context, id, plan string, until time.Time) (model.MarketplaceAd, error) {
 	tag, err := r.pool.Exec(ctx, `
 		UPDATE "MarketplaceAd" SET "isPromoted" = true, "promotionPlan" = $2, "promotedUntil" = $3, "updatedAt" = now()
