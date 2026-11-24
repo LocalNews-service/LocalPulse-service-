@@ -1,5 +1,3 @@
-// Package httpx dostarcza wspólne helpery HTTP: odpowiedzi JSON, obsługę błędów,
-// middleware CORS, logowanie i odzyskiwanie po panice.
 package httpx
 
 import (
@@ -12,20 +10,17 @@ import (
 	"time"
 )
 
-// ErrorBody to standardowa odpowiedź błędu API.
 type ErrorBody struct {
 	Error   string        `json:"error"`
 	Code    string        `json:"code"`
 	Details []FieldDetail `json:"details,omitempty"`
 }
 
-// FieldDetail opisuje błąd pojedynczego pola formularza.
 type FieldDetail struct {
 	Field   string `json:"field"`
 	Message string `json:"message"`
 }
 
-// APIError to błąd domenowy z kodem HTTP.
 type APIError struct {
 	Status  int
 	Code    string
@@ -35,32 +30,26 @@ type APIError struct {
 
 func (e *APIError) Error() string { return e.Message }
 
-// Nowy błąd o podanym statusie i kodzie.
 func NewError(status int, code, message string) *APIError {
 	return &APIError{Status: status, Code: code, Message: message}
 }
 
-// BadRequest tworzy błąd 400 z kodem VALIDATION_ERROR.
 func BadRequest(message string, details ...FieldDetail) *APIError {
 	return &APIError{Status: http.StatusBadRequest, Code: "VALIDATION_ERROR", Message: message, Details: details}
 }
 
-// NotFound tworzy błąd 404.
 func NotFound(message string) *APIError {
 	return NewError(http.StatusNotFound, "NOT_FOUND", message)
 }
 
-// Forbidden tworzy błąd 403.
 func Forbidden(message string) *APIError {
 	return NewError(http.StatusForbidden, "FORBIDDEN", message)
 }
 
-// Unauthorized tworzy błąd 401.
 func Unauthorized(message string) *APIError {
 	return NewError(http.StatusUnauthorized, "UNAUTHORIZED", message)
 }
 
-// WriteJSON zapisuje dowolną wartość jako JSON.
 func WriteJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -72,7 +61,6 @@ func WriteJSON(w http.ResponseWriter, status int, payload any) {
 	}
 }
 
-// WriteError tłumaczy błąd na odpowiedź JSON.
 func WriteError(w http.ResponseWriter, err error) {
 	var apiErr *APIError
 	if !errors.As(err, &apiErr) {
@@ -88,9 +76,10 @@ func WriteError(w http.ResponseWriter, err error) {
 	})
 }
 
-// DecodeJSON czyta ciało żądania do podanej struktury.
+const maxRequestBodyBytes = 4 << 20
+
 func DecodeJSON(r *http.Request, target any) error {
-	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 4<<20))
+	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, maxRequestBodyBytes))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		return BadRequest("Nieprawidłowe dane wejściowe")
@@ -98,10 +87,8 @@ func DecodeJSON(r *http.Request, target any) error {
 	return nil
 }
 
-// HandlerFunc to funkcja obsługi zwracająca błąd zamiast ręcznego pisania odpowiedzi.
 type HandlerFunc func(http.ResponseWriter, *http.Request) error
 
-// Handle opakowuje HandlerFunc w http.HandlerFunc z obsługą błędów.
 func Handle(fn HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := fn(w, r); err != nil {
@@ -110,23 +97,18 @@ func Handle(fn HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// Recover zamienia panikę na odpowiedź 500.
 func Recover(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
 				slog.Error("panic podczas obsługi żądania", "panic", recovered, "stack", string(debug.Stack()))
-				WriteJSON(w, http.StatusInternalServerError, ErrorBody{
-					Error: "Błąd serwera",
-					Code:  "INTERNAL_ERROR",
-				})
+				WriteJSON(w, http.StatusInternalServerError, ErrorBody{Error: "Błąd serwera", Code: "INTERNAL_ERROR"})
 			}
 		}()
 		next.ServeHTTP(w, r)
 	})
 }
 
-// Logger loguje każde żądanie wraz z czasem obsługi.
 func Logger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
@@ -151,7 +133,6 @@ func (r *statusRecorder) WriteHeader(status int) {
 	r.ResponseWriter.WriteHeader(status)
 }
 
-// CORS dodaje nagłówki cross-origin dla dozwolonych źródeł.
 func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 	allowed := make(map[string]struct{}, len(allowedOrigins))
 	for _, origin := range allowedOrigins {
@@ -161,7 +142,7 @@ func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			origin := r.Header.Get("Origin")
-			if origin != "" && isAllowed(origin, allowed) {
+			if origin != "" && isAllowedOrigin(origin, allowed) {
 				w.Header().Set("Access-Control-Allow-Origin", origin)
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
@@ -177,19 +158,18 @@ func CORS(allowedOrigins []string) func(http.Handler) http.Handler {
 	}
 }
 
-func isAllowed(origin string, allowed map[string]struct{}) bool {
+func isAllowedOrigin(origin string, allowed map[string]struct{}) bool {
 	if _, ok := allowed[origin]; ok {
 		return true
 	}
 	trimmed := strings.TrimPrefix(strings.TrimPrefix(origin, "http://"), "https://")
 	host := trimmed
-	if idx := strings.IndexAny(trimmed, ":/"); idx >= 0 {
-		host = trimmed[:idx]
+	if index := strings.IndexAny(trimmed, ":/"); index >= 0 {
+		host = trimmed[:index]
 	}
 	return host == "localhost" || host == "127.0.0.1"
 }
 
-// Chain składa middleware w kolejności od pierwszego do ostatniego.
 func Chain(handler http.Handler, middlewares ...func(http.Handler) http.Handler) http.Handler {
 	wrapped := handler
 	for index := len(middlewares) - 1; index >= 0; index-- {

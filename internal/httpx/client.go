@@ -10,13 +10,11 @@ import (
 	"time"
 )
 
-// Client to prosty klient JSON dla komunikacji między usługami.
 type Client struct {
 	baseURL string
 	http    *http.Client
 }
 
-// NewClient tworzy klienta dla podanego adresu bazowego.
 func NewClient(baseURL string) *Client {
 	return &Client{
 		baseURL: baseURL,
@@ -24,14 +22,20 @@ func NewClient(baseURL string) *Client {
 	}
 }
 
-// InternalHeaders to nagłówki przekazywane między usługami.
 type InternalHeaders struct {
 	Authorization string
 	UserID        string
 	UserRole      string
 }
 
-// Do wykonuje żądanie JSON i dekoduje odpowiedź do target.
+func HeadersFrom(r *http.Request) InternalHeaders {
+	return InternalHeaders{
+		Authorization: r.Header.Get("Authorization"),
+		UserID:        r.Header.Get("X-User-Id"),
+		UserRole:      r.Header.Get("X-User-Role"),
+	}
+}
+
 func (c *Client) Do(ctx context.Context, method, path string, headers InternalHeaders, body, target any) error {
 	var reader io.Reader
 	if body != nil {

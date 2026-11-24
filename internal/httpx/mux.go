@@ -5,14 +5,12 @@ import (
 	"strings"
 )
 
-// Route definiuje trasę: metodę, wzorzec ścieżki i handler.
 type Route struct {
 	Method  string
 	Pattern string
 	Handler http.Handler
 }
 
-// Mux to prosty router oparty na wzorcach z parametrami w stylu :id.
 type Mux struct {
 	routes []compiledRoute
 }
@@ -23,12 +21,10 @@ type compiledRoute struct {
 	handler  http.Handler
 }
 
-// NewMux tworzy pusty router.
 func NewMux() *Mux {
 	return &Mux{}
 }
 
-// Handle rejestruje trasę.
 func (m *Mux) Handle(method, pattern string, handler http.Handler) {
 	m.routes = append(m.routes, compiledRoute{
 		method:   strings.ToUpper(method),
@@ -37,12 +33,10 @@ func (m *Mux) Handle(method, pattern string, handler http.Handler) {
 	})
 }
 
-// HandleFunc rejestruje trasę z HandlerFunc zwracającym błąd.
 func (m *Mux) HandleFunc(method, pattern string, fn HandlerFunc) {
 	m.Handle(method, pattern, Handle(fn))
 }
 
-// ServeHTTP dopasowuje trasę i wywołuje handler.
 func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	requestSegments := splitPath(r.URL.Path)
 
@@ -54,8 +48,7 @@ func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			continue
 		}
-		*r = *r.WithContext(WithParams(r.Context(), params))
-		route.handler.ServeHTTP(w, r)
+		route.handler.ServeHTTP(w, r.WithContext(WithParams(r.Context(), params)))
 		return
 	}
 
