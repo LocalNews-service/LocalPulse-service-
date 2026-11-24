@@ -39,15 +39,6 @@ func main() {
 	ads := marketplacerepo.New(pool.Pool)
 	handlers := marketplacesvc.NewHandlers(ads, repo.NewNotifier(pool.Pool), repo.NewWorkflow(pool.Pool))
 
-	public := httpx.NewMux()
-	public.HandleFunc(http.MethodGet, "/marketplace/categories", handlers.Categories)
-	public.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.PublicAds)
-	public.HandleFunc(http.MethodGet, "/marketplace/ads/autocomplete", handlers.Autocomplete)
-	public.HandleFunc(http.MethodGet, "/marketplace/ads/:id", handlers.Ad)
-	public.HandleFunc(http.MethodPost, "/marketplace/ads/:id/views", handlers.IncrementViews)
-	public.HandleFunc(http.MethodGet, "/marketplace/ads/:id/comments", handlers.Comments)
-	public.HandleFunc(http.MethodGet, "/marketplace/reviews/seller/:id", handlers.SellerReviews)
-
 	user := httpx.NewMux()
 	user.HandleFunc(http.MethodGet, "/marketplace/ads/mine", handlers.MyAds)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads", handlers.CreateAd)
@@ -84,7 +75,9 @@ func main() {
 	}
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
+	mux.HandleFunc(http.MethodGet, "/marketplace/categories", handlers.Categories)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.PublicAds)
+	mux.HandleFunc(http.MethodGet, "/marketplace/ads/autocomplete", handlers.Autocomplete)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id", handlers.Ad)
 	mux.HandleFunc(http.MethodPost, "/marketplace/ads/:id/views", handlers.IncrementViews)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id/comments", handlers.Comments)
@@ -99,8 +92,6 @@ func main() {
 	mux.Handle(httpx.MethodAny, "/marketplace/reviews", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/reports", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/follows/*", userHandler)
-	mux.Handle(httpx.MethodAny, "/marketplace", public)
-	mux.Handle(httpx.MethodAny, "/marketplace/*", public)
 
 	for alias, target := range marketplaceAliases {
 		handler := newAliasHandler(alias, target, mux)

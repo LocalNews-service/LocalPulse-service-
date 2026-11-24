@@ -9,9 +9,8 @@ import (
 )
 
 const (
-	SessionCookieName   = "lp_session"
-	sessionCookiePath   = "/"
-	secureCookieOffFlag = "off"
+	SessionCookieName = "lp_session"
+	sessionCookiePath = "/"
 )
 
 type CookiePolicy struct {
