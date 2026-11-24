@@ -44,7 +44,7 @@ func (r *Posts) Create(ctx context.Context, input CreatePostInput) (string, erro
 	}
 
 	var postID string
-	err = r.pool.WithTx(ctx, func(tx pgx.Tx) error {
+	err = withTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO "Post" (id, slug, title, summary, content, "categoryId", severity, location, lat, lng,
 				"imageUrl", "isBreaking", "isLive", "authorId", "submissionId", "updatedAt")

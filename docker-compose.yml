@@ -118,6 +118,20 @@ services:
       - localpulse
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: localpulse-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - localpulse
+    restart: unless-stopped
+
 volumes:
   postgres-data:
 

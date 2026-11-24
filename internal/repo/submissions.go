@@ -42,7 +42,7 @@ type CreateInput struct {
 
 func (r *Submissions) Create(ctx context.Context, input CreateInput) (model.Submission, error) {
 	var submissionID string
-	err := r.pool.WithTx(ctx, func(tx pgx.Tx) error {
+	err := withTx(ctx, r.pool, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO "Submission" (id, "userId", name, email, phone, "locationName", lat, lng, description, "occurredAt", "updatedAt")
 			VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, now())

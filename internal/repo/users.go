@@ -14,6 +14,19 @@ import (
 
 var ErrNotFound = errors.New("repo: rekord nie istnieje")
 
+func withTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) error) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 type Users struct {
 	pool *pgxpool.Pool
 }
