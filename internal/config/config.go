@@ -40,6 +40,10 @@ type Config struct {
 	SMTPPort     int
 	SMTPUsername string
 	SMTPPassword string
+
+	PushPublicKey  string
+	PushPrivateKey string
+	PushSubject    string
 }
 
 const (
@@ -83,6 +87,10 @@ func Load(serviceName string) (Config, error) {
 		SMTPPort:     envInt("SMTP_PORT", 587),
 		SMTPUsername: env("SMTP_USERNAME", ""),
 		SMTPPassword: env("SMTP_PASSWORD", ""),
+
+		PushPublicKey:  env("WEBPUSH_PUBLIC_KEY", ""),
+		PushPrivateKey: env("WEBPUSH_PRIVATE_KEY", ""),
+		PushSubject:    env("WEBPUSH_SUBJECT", "mailto:redakcja@panoramakraju.pl"),
 	}
 
 	if err := cfg.Validate(); err != nil {

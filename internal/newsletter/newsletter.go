@@ -144,3 +144,17 @@ func valueOr(value, fallback string) string {
 	}
 	return strings.TrimSpace(value)
 }
+
+// SendBulk delivers one message to many readers, one address at a time so a
+// single failure does not stop the rest. It reports how many went out.
+func SendBulk(sender Sender, to []string, subject, html string) (int, error) {
+	sent := 0
+	for _, address := range to {
+		message := Message{To: address, Subject: subject, HTML: html, Text: html}
+		if _, err := sender.Send(message); err != nil {
+			continue
+		}
+		sent++
+	}
+	return sent, nil
+}
