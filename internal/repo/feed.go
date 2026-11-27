@@ -13,13 +13,14 @@ const (
 )
 
 type FeedPost struct {
-	Slug        string
-	Title       string
-	Summary     string
-	Category    string
-	Author      string
-	ImageURL    string
-	PublishedAt string
+	Slug         string
+	Title        string
+	Summary      string
+	Category     string
+	Author       string
+	ImageURL     string
+	PublishedAt  string
+	CategorySlug string
 }
 
 type FeedOffer struct {
