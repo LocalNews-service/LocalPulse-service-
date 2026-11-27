@@ -25,10 +25,12 @@ export interface RegisterResponse {
   user?: AuthUser;
 }
 
+/** Logs in; the server also sets the HttpOnly `lp_session` cookie. */
 export function login(payload: LoginPayload): Promise<AuthSession> {
   return request<AuthSession>("/auth/login", { method: "POST", body: payload });
 }
 
+/** Creates an account and returns an active session in the same response. */
 export function register(payload: RegisterPayload): Promise<RegisterResponse> {
   return request<RegisterResponse>("/auth/register", { method: "POST", body: payload });
 }
@@ -48,6 +50,7 @@ export function fetchSession(): Promise<SessionInfo> {
   return request<SessionInfo>("/auth/session");
 }
 
-export function logout(token: string): Promise<{ ok: boolean }> {
+/** Ends the session; the server also clears the `lp_session` cookie. */
+export function logout(token?: string | null): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>("/auth/logout", { method: "POST", token });
 }

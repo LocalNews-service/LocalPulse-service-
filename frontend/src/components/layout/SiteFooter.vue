@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Building2, FileText, Github, Mail, MapPin, Megaphone, Phone, Sparkles } from "lucide-vue-next";
 import pl from "@/i18n/pl";
+import BrandMark from "@/components/brand/BrandMark.vue";
 
 const legalLinks = [
   { to: "/o-nas", label: pl.footer.about },
@@ -20,7 +21,7 @@ const year = new Date().getFullYear();
       <div class="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-12 lg:gap-8">
         <div class="lg:col-span-4">
           <RouterLink to="/" class="mb-4 inline-flex items-center gap-2">
-            <div class="h-9 w-9 rounded-full bg-white/15 ring-1 ring-white/25" />
+            <BrandMark tone="light" />
             <span class="text-xl font-black tracking-tight">
               {{ pl.branding.logoPrefix }}<span class="text-white/90">{{ pl.branding.logoSuffix }}</span>
             </span>

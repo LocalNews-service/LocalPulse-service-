@@ -1,10 +1,10 @@
 const pl = {
-  appName: "Biłgorajska",
-  appTagline: "Lokalne zdarzenia w czasie rzeczywistym",
+  appName: "Panorama Kraju",
+  appTagline: "Wiadomości, ogłoszenia i firmy z całej Polski",
 
   branding: {
-    logoPrefix: "Biłgo",
-    logoSuffix: "rajska",
+    logoPrefix: "Panorama",
+    logoSuffix: "Kraju",
   },
 
   nav: {

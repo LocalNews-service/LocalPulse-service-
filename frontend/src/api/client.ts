@@ -66,11 +66,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (!response.ok) {
+      const details = payload.details as { field: string; message: string }[] | undefined;
       throw new ApiError(
-        (payload.error as string | undefined) ?? "Żądanie nie powiodło się",
+        (payload.error as string | undefined) ?? details?.[0]?.message ?? "Żądanie nie powiodło się",
         (payload.code as string | undefined) ?? "REQUEST_FAILED",
         response.status,
-        payload.details as { field: string; message: string }[] | undefined,
+        details,
       );
     }
 
@@ -78,12 +79,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiError(
-        "Serwer nie odpowiada. Sprawdź czy API działa (npm run dev).",
-        "TIMEOUT",
-      );
+      throw new ApiError("Serwer nie odpowiada. Sprawdź, czy API jest uruchomione.", "TIMEOUT");
     }
-    throw new ApiError("Brak połączenia z serwerem. Uruchom: npm run dev", "NETWORK_ERROR");
+    throw new ApiError("Brak połączenia z serwerem. Sprawdź, czy API jest uruchomione.", "NETWORK_ERROR");
   } finally {
     clearTimeout(timeout);
   }

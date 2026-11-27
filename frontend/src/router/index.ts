@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { getEditorLoginUrl, getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
+import { applicationUrl, currentPagePath, isApplicationRoute } from "@/lib/routes";
 
 const UserLayout = () => import("@/components/cms/UserCmsLayout.vue");
 const EditorLayout = () => import("@/components/cms/EditorCmsLayout.vue");
@@ -58,6 +59,11 @@ const routes: RouteRecordRaw[] = [
         name: "highlights",
         component: () => import("@/views/public/HighlightsView.vue"),
       },
+      {
+        path: "ogloszenia/:city",
+        name: "city-landing",
+        component: () => import("@/views/public/CityLandingView.vue"),
+      },
       { path: "ads", name: "ads", component: () => import("@/views/marketplace/MarketplaceAdsView.vue") },
       {
         path: "ads/new",
@@ -79,13 +85,25 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true },
       },
       {
+        path: "messages/:userId",
+        name: "messages-thread",
+        component: () => import("@/views/marketplace/MarketplaceMessagesView.vue"),
+        meta: { requiresAuth: true },
+      },
+      {
         path: "favorites",
         name: "favorites",
         component: () => import("@/views/marketplace/MarketplaceFavoritesView.vue"),
         meta: { requiresAuth: true },
       },
       { path: "login", name: "login", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
-      { path: "rejestracja", name: "register", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
+      {
+        path: "register",
+        name: "register",
+        component: () => import("@/views/auth/AuthView.vue"),
+        meta: { guestOnly: true },
+      },
+      { path: "rejestracja", name: "register-alias", redirect: "/register" },
       { path: "red", name: "editor-login", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
       {
         path: "zglos",
@@ -178,7 +196,21 @@ export const router = createRouter({
   },
 });
 
+/**
+ * Moves a page address to the URL the page should have: `/api/login` (an API
+ * prefix a proxy left in the address) becomes `/login`.
+ */
+function canonicalUrl(path: string, search: string): string | null {
+  const page = currentPagePath({ pathname: path } as Location);
+  if (page === path || !isApplicationRoute(page)) return null;
+  const query = Object.fromEntries(new URLSearchParams(search).entries());
+  return applicationUrl(page, query);
+}
+
 router.beforeEach(async (to) => {
+  const canonical = canonicalUrl(to.path, to.fullPath.split("?")[1] ?? "");
+  if (canonical) return canonical;
+
   const auth = useAuthStore();
   if (!auth.isAuthenticated && (!auth.isLoading || !auth.token)) {
     await auth.restore();

@@ -8,6 +8,7 @@ import UserMenu from "@/components/layout/UserMenu.vue";
 import NotificationBell from "@/components/layout/NotificationBell.vue";
 import { useAuthStore } from "@/stores/auth";
 import pl from "@/i18n/pl";
+import BrandMark from "@/components/brand/BrandMark.vue";
 
 const auth = useAuthStore();
 const route = useRoute();
@@ -51,7 +52,7 @@ function closeMenus(): void {
 
     <div class="container flex h-14 items-center justify-between">
       <RouterLink to="/" class="flex items-center gap-2" data-testid="brand-link">
-        <div class="h-8 w-8 rounded-full bg-primary" aria-hidden="true" />
+        <BrandMark />
         <span class="text-xl font-black tracking-tight">
           {{ pl.branding.logoPrefix }}<span class="text-primary">{{ pl.branding.logoSuffix }}</span>
         </span>
