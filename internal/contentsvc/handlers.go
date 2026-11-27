@@ -19,9 +19,10 @@ func NewHandlers(content *repo.Content, portal *repo.Portal) *Handlers {
 }
 
 const (
-	trendingLimit  = 5
-	searchLimit    = 50
-	allCategories  = "all"
+	trendingLimit        = 5
+	relatedLimit         = 3
+	searchLimit          = 50
+	allCategories        = "all"
 	defaultBlockPosition = "left"
 	defaultBlockType     = "nav_link"
 )
@@ -76,6 +77,19 @@ func (h *Handlers) Post(w http.ResponseWriter, r *http.Request) error {
 	}
 	post.Views++
 	httpx.WriteJSON(w, http.StatusOK, post)
+	return nil
+}
+
+func (h *Handlers) Related(w http.ResponseWriter, r *http.Request) error {
+	post, err := h.content.Post(r.Context(), httpx.PathParam(r, "slug"))
+	if err != nil {
+		return notFound(err, "Artykuł nie znaleziony")
+	}
+	posts, err := h.content.Related(r.Context(), post.ID, post.CategorySlug, relatedLimit)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, posts)
 	return nil
 }
 
@@ -276,10 +290,10 @@ func (h *Handlers) EditorSitePage(w http.ResponseWriter, r *http.Request) error 
 }
 
 type sitePageRequest struct {
-	Title       string                 `json:"title"`
-	Description string                 `json:"description"`
+	Title       string                  `json:"title"`
+	Description string                  `json:"description"`
 	Sections    []model.SitePageSection `json:"sections"`
-	IsPublished *bool                  `json:"isPublished"`
+	IsPublished *bool                   `json:"isPublished"`
 }
 
 func (h *Handlers) UpsertSitePage(w http.ResponseWriter, r *http.Request) error {
