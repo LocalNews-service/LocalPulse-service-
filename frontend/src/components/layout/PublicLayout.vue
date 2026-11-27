@@ -5,6 +5,9 @@ import SiteHeader from "@/components/layout/SiteHeader.vue";
 import SiteFooter from "@/components/layout/SiteFooter.vue";
 import SectionRail from "@/components/public/SectionRail.vue";
 import MobileBottomNav from "@/components/layout/MobileBottomNav.vue";
+import { useWebVitals } from "@/composables/useWebVitals";
+
+useWebVitals();
 
 const route = useRoute();
 const showChrome = computed(() => !route.meta.bare);

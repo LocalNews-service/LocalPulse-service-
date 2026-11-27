@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
 import { ArrowLeft, MapPin } from "lucide-vue-next";
@@ -8,6 +8,7 @@ import IncidentCard from "@/components/public/IncidentCard.vue";
 import CategoryFilter from "@/components/public/CategoryFilter.vue";
 import { fetchCategories, fetchLocality, fetchPosts } from "@/api/posts.api";
 import { toIncident } from "@/lib/incident";
+import { saveListState } from "@/lib/list-state";
 import { useSeo } from "@/composables/useSeo";
 import pl from "@/i18n/pl";
 
@@ -43,6 +44,18 @@ useSeo({
     : `Artykuły w kategorii ${pageTitle.value}.`,
   type: "website",
 });
+
+onMounted(() => {
+  window.addEventListener("scroll", onListScroll, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("scroll", onListScroll);
+});
+
+function onListScroll(): void {
+  saveListState(route.fullPath, window.scrollY);
+}
 
 const { data: posts, isLoading } = useQuery({
   queryKey: ["posts", slug, isLocality.value ? "locality" : "category"],

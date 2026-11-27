@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { onBeforeUnmount, onMounted } from "vue";
+import { useRoute } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
+import { saveListState } from "@/lib/list-state";
 import HeroSection from "@/components/public/HeroSection.vue";
 import IncidentCard from "@/components/public/IncidentCard.vue";
 import CategoryFilter from "@/components/public/CategoryFilter.vue";
@@ -17,6 +20,15 @@ import pl from "@/i18n/pl";
 const selectedCategory = ref("all");
 
 useSeo({ title: pl.nav.home, description: pl.index.metaDescription, type: "website" });
+
+const route = useRoute();
+
+function onListScroll(): void {
+  saveListState(route.fullPath, window.scrollY);
+}
+
+onMounted(() => window.addEventListener("scroll", onListScroll, { passive: true }));
+onBeforeUnmount(() => window.removeEventListener("scroll", onListScroll));
 
 const { data: categories } = useQuery({
   queryKey: ["categories"],

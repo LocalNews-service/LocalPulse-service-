@@ -7,6 +7,7 @@ import { fetchTrending } from "@/api/posts.api";
 import { HIGHLIGHTS_PAGE } from "@/data/footer-pages";
 import { formatTimeAgo, getCategoryLabel } from "@/data/sample-incidents";
 import { useSeo } from "@/composables/useSeo";
+import PushOptIn from "@/components/public/PushOptIn.vue";
 
 const highlightsQuery = useQuery({
   queryKey: ["highlights"],
@@ -30,6 +31,8 @@ useSeo({
       <h1 class="text-3xl font-black md:text-4xl">{{ HIGHLIGHTS_PAGE.title }}</h1>
       <p class="mt-2 text-muted-foreground">{{ HIGHLIGHTS_PAGE.description }}</p>
     </header>
+
+    <PushOptIn class="mb-6 max-w-xl" />
 
     <p v-if="highlightsQuery.isLoading.value" class="text-sm text-muted-foreground">Ładowanie…</p>
     <div v-else-if="!highlights.length" class="rounded-3xl border border-dashed p-10 text-center">

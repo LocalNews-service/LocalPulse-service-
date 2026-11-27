@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useQuery } from "@tanstack/vue-query";
 import { Grid3X3, ListFilter, Map, Plus, Search } from "lucide-vue-next";
@@ -17,6 +17,7 @@ import { useSeo } from "@/composables/useSeo";
 import { AD_PAGE_SIZE } from "@/lib/ads";
 import { BRAND, CITY_LANDING } from "@/lib/brand";
 import { getLoginUrl } from "@/lib/auth-redirects";
+import { saveListState } from "@/lib/list-state";
 import { useAuthStore } from "@/stores/auth";
 
 const route = useRoute();
@@ -158,6 +159,13 @@ function goToPage(next: number): void {
 function openAd(id: string): void {
   void router.push(`/ads/${id}`);
 }
+
+function onListScroll(): void {
+  saveListState(route.fullPath, window.scrollY);
+}
+
+onMounted(() => window.addEventListener("scroll", onListScroll, { passive: true }));
+onBeforeUnmount(() => window.removeEventListener("scroll", onListScroll));
 
 
 </script>

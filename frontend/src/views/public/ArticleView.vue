@@ -139,8 +139,8 @@ useSeo({
             </RouterLink>
           </div>
 
-          <h1 class="mb-4 text-2xl font-black leading-tight tracking-tight md:text-4xl">{{ article.title }}</h1>
-          <p v-if="article.summary" class="mb-6 text-lg leading-relaxed text-muted-foreground">{{ article.summary }}</p>
+          <h1 class="article-title mb-4 font-black tracking-tight">{{ article.title }}</h1>
+          <p v-if="article.summary" class="article-lead mb-6 text-muted-foreground">{{ article.summary }}</p>
 
           <div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-y py-3 text-sm text-muted-foreground">
             <span class="flex items-center gap-2 font-semibold text-foreground">
