@@ -21,9 +21,11 @@ func NewContent(pool *pgxpool.Pool) *Content {
 const postSelect = `
 	SELECT p.id, p.slug, p.title, p.summary, p.content, p."categoryId", c.slug,
 		p.severity::text, p.location, p.lat, p.lng, p."publishedAt",
-		COALESCE(p."imageUrl", ''), p."isBreaking", p."isLive", p.views, p.comments
+		COALESCE(p."imageUrl", ''), p."isBreaking", p."isLive", p.views, p.comments,
+		COALESCE(u.name, 'Redakcja')
 	FROM "Post" p
-	JOIN "Category" c ON c.id = p."categoryId"`
+	JOIN "Category" c ON c.id = p."categoryId"
+	LEFT JOIN "User" u ON u.id = p."authorId"`
 
 func (r *Content) Categories(ctx context.Context) ([]model.Category, error) {
 	rows, err := r.pool.Query(ctx, `SELECT id, slug, label, "sortOrder" FROM "Category" ORDER BY "sortOrder" ASC`)
@@ -111,6 +113,11 @@ func (r *Content) IncrementViews(ctx context.Context, id string) error {
 	return err
 }
 
+func (r *Content) Related(ctx context.Context, postID, categorySlug string, limit int) ([]model.Post, error) {
+	return r.scanPosts(ctx, postSelect+` WHERE p.id <> $1 AND c.slug = $2 ORDER BY p."publishedAt" DESC LIMIT $3`,
+		postID, categorySlug, limit)
+}
+
 func (r *Content) Trending(ctx context.Context, limit int) ([]model.Post, error) {
 	return r.scanPosts(ctx, postSelect+` ORDER BY p.views DESC LIMIT $1`, limit)
 }
@@ -137,14 +144,16 @@ func (r *Content) scanPosts(ctx context.Context, query string, args ...any) ([]m
 	ids := make([]string, 0, 32)
 	for rows.Next() {
 		var post model.Post
+		var author string
 		if err := rows.Scan(
 			&post.ID, &post.Slug, &post.Title, &post.Summary, &post.Content,
 			&post.Category, &post.CategorySlug, &post.Severity, &post.Location,
 			&post.Coordinates.Lat, &post.Coordinates.Lng, &post.Timestamp,
-			&post.ImageURL, &post.IsBreaking, &post.IsLive, &post.Views, &post.Comments,
+			&post.ImageURL, &post.IsBreaking, &post.IsLive, &post.Views, &post.Comments, &author,
 		); err != nil {
 			return nil, err
 		}
+		post.Author = model.NewPostAuthor(author)
 		posts = append(posts, post)
 		ids = append(ids, post.ID)
 	}

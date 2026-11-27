@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type User struct {
 	ID           string    `json:"id"`
@@ -56,6 +59,26 @@ type Coordinates struct {
 	Lng float64 `json:"lng"`
 }
 
+type PostAuthor struct {
+	Name     string `json:"name"`
+	Initials string `json:"initials"`
+}
+
+func NewPostAuthor(name string) PostAuthor {
+	fields := strings.Fields(name)
+	initials := make([]rune, 0, 2)
+	for _, field := range fields {
+		runes := []rune(field)
+		if len(runes) > 0 {
+			initials = append(initials, runes[0])
+		}
+		if len(initials) == 2 {
+			break
+		}
+	}
+	return PostAuthor{Name: name, Initials: strings.ToUpper(string(initials))}
+}
+
 type Post struct {
 	ID           string          `json:"id"`
 	Slug         string          `json:"slug"`
@@ -76,6 +99,7 @@ type Post struct {
 	Views        int             `json:"views"`
 	Comments     int             `json:"comments"`
 	Timeline     []TimelineEntry `json:"timeline"`
+	Author       PostAuthor      `json:"author"`
 }
 
 type Submission struct {
