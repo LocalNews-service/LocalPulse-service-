@@ -203,6 +203,7 @@ func gatewayRoutes(cfg config.Config) []route {
 	return []route{
 		{prefix: "/auth", target: cfg.AuthServiceURL},
 		{prefix: "/chatbot", target: cfg.ContentURL},
+		{prefix: "/search", target: cfg.ContentURL},
 		{prefix: "/categories", target: cfg.ContentURL},
 		{prefix: "/localities", target: cfg.ContentURL},
 		{prefix: "/posts", target: cfg.ContentURL},
