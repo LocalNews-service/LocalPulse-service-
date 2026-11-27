@@ -8,6 +8,9 @@ import AppButton from "@/components/ui/AppButton.vue";
 import AppSkeleton from "@/components/ui/AppSkeleton.vue";
 import StatePanel from "@/components/ui/StatePanel.vue";
 import ShareButtons from "@/components/public/ShareButtons.vue";
+import AuthorCard from "@/components/public/AuthorCard.vue";
+import ContentCommunity from "@/components/public/ContentCommunity.vue";
+import TagChips from "@/components/public/TagChips.vue";
 import ArticleBlocks from "@/components/article/ArticleBlocks.vue";
 import ArticleBreadcrumbs from "@/components/article/ArticleBreadcrumbs.vue";
 import { sampleIncidents, formatTimeAgo, getCategoryLabel, getSeverityColor, getSeverityLabel } from "@/data/sample-incidents";
@@ -44,7 +47,8 @@ const article = computed(() => {
 
 const blocks = computed(() => (article.value ? parseBlocks(article.value.content, article.value.imageUrl) : []));
 const minutes = computed(() => readingTime(blocks.value));
-const author = computed(() => article.value?.author ?? { name: "Redakcja", initials: "RE" });
+const author = computed(() => fromApi.value?.author ?? article.value?.author ?? { name: "Redakcja", initials: "RE" });
+const tags = computed(() => fromApi.value?.tags ?? []);
 
 const crumbs = computed(() => {
   const category = article.value
@@ -154,6 +158,8 @@ useSeo({
 
           <ArticleBlocks :blocks="blocks" />
 
+          <TagChips v-if="tags.length" :tags="tags" class="my-6" />
+
           <template v-if="article.timeline && article.timeline.length > 0">
             <hr class="my-6 border-border" />
             <h2 class="mb-4 text-lg font-bold">{{ pl.article.timeline }}</h2>
@@ -178,6 +184,16 @@ useSeo({
               <AlertTriangle class="h-4 w-4" /> {{ pl.article.reportSimilar }}
             </AppButton>
           </div>
+
+          <AuthorCard :author="author" class="mt-6" />
+
+          <ContentCommunity
+            v-if="fromApi"
+            target="post"
+            :slug="slug"
+            :login-redirect="`/artykuly/${slug}`"
+            class="mt-6"
+          />
         </article>
 
         <aside class="space-y-6">
