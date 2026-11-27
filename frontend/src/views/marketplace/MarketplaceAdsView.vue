@@ -215,11 +215,21 @@ function openAd(id: string): void {
           <div v-for="index in 6" :key="index" class="h-96 animate-pulse rounded-3xl bg-muted" />
         </div>
 
+        <div v-else-if="adsQuery.isError.value" class="rounded-3xl border border-dashed p-12 text-center">
+          <AlertTriangle class="mx-auto mb-3 h-10 w-10 text-alert" />
+          <h3 class="text-xl font-black">Nie udało się pobrać ogłoszeń</h3>
+          <p class="mt-2 text-muted-foreground">Sprawdź połączenie z internetem i spróbuj ponownie.</p>
+          <AppButton class="mt-4" variant="outline" @click="adsQuery.refetch()">Spróbuj ponownie</AppButton>
+        </div>
+
         <div v-else-if="ads.length === 0" class="rounded-3xl border border-dashed p-12 text-center">
           <Search class="mx-auto mb-3 h-10 w-10 text-muted-foreground" />
           <h3 class="text-xl font-black">Nie znaleziono ogłoszeń</h3>
           <p class="mt-2 text-muted-foreground">Zmień filtry albo dodaj pierwszą ofertę w tej kategorii.</p>
-          <AppButton class="mt-4" variant="outline" @click="resetFilters">Wyczyść filtry</AppButton>
+          <div class="mt-4 flex flex-wrap justify-center gap-2">
+            <AppButton variant="outline" @click="resetFilters">Wyczyść filtry</AppButton>
+            <AppButton to="/ads/new">Dodaj ogłoszenie</AppButton>
+          </div>
         </div>
 
         <div v-else class="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

@@ -21,10 +21,10 @@ const adsQuery = useQuery({
 const ads = computed(() => adsQuery.data.value?.data ?? []);
 
 const STATUS_VARIANTS: Record<string, string> = {
-  ACTIVE: "bg-emerald-100 text-emerald-800",
-  RESERVED: "bg-amber-100 text-amber-800",
-  SOLD: "bg-slate-200 text-slate-700",
-  HIDDEN: "bg-rose-100 text-rose-800",
+  ACTIVE: "bg-success/15 text-success",
+  RESERVED: "bg-urgent/15 text-urgent",
+  SOLD: "bg-border text-foreground/80",
+  HIDDEN: "bg-destructive/12 text-destructive",
 };
 
 async function hide(id: string): Promise<void> {

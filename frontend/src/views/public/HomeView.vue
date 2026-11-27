@@ -10,6 +10,8 @@ import { toIncident } from "@/lib/incident";
 import { useSeo } from "@/composables/useSeo";
 import { Clock, TrendingUp } from "lucide-vue-next";
 import AppButton from "@/components/ui/AppButton.vue";
+import AppSkeleton from "@/components/ui/AppSkeleton.vue";
+import StatePanel from "@/components/ui/StatePanel.vue";
 import pl from "@/i18n/pl";
 
 const selectedCategory = ref("all");
@@ -22,7 +24,7 @@ const { data: categories } = useQuery({
   retry: false,
 });
 
-const { data: posts, isError } = useQuery({
+const { data: posts, isError, isLoading, refetch } = useQuery({
   queryKey: ["posts", selectedCategory],
   queryFn: () => fetchPosts({ category: selectedCategory.value }),
   retry: false,
@@ -72,7 +74,25 @@ const categoryOptions = computed(() =>
             </RouterLink>
           </div>
           <CategoryFilter :selected="selectedCategory" :categories="categoryOptions" @select="selectedCategory = $event" />
-          <div v-reveal class="space-y-3">
+          <div v-if="isLoading" class="space-y-3">
+            <AppSkeleton v-for="index in 3" :key="index" :lines="3" />
+          </div>
+          <StatePanel
+            v-else-if="isError"
+            variant="error"
+            title="Nie udało się pobrać materiałów"
+            description="Sprawdź połączenie i spróbuj ponownie."
+            action-label="Spróbuj ponownie"
+            @action="refetch()"
+          />
+          <StatePanel
+            v-else-if="filtered.length === 0"
+            title="Brak materiałów w tej kategorii"
+            description="Wybierz inną kategorię albo zobacz wszystkie najnowsze wpisy."
+            action-label="Pokaż wszystko"
+            @action="selectedCategory = 'all'"
+          />
+          <div v-else v-reveal class="space-y-3">
             <IncidentCard v-for="incident in filtered" :key="incident.id" :incident="incident" />
           </div>
         </div>

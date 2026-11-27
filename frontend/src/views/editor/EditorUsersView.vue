@@ -24,13 +24,13 @@ const { data: users, isLoading } = useQuery({
 
     <p v-if="isLoading">Ładowanie…</p>
     <div v-else class="space-y-4">
-      <div v-for="user in users ?? []" :key="user.id" class="space-y-4 rounded-xl bg-white p-6 shadow-sm">
+      <div v-for="user in users ?? []" :key="user.id" class="space-y-4 rounded-xl bg-card p-6 shadow-sm">
         <div class="flex items-start justify-between gap-4">
           <div>
             <p class="text-lg font-bold">{{ user.name }}</p>
             <p class="text-sm text-muted-foreground">{{ user.email }}</p>
           </div>
-          <span class="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold">
+          <span class="rounded-full bg-muted px-3 py-1 text-sm font-semibold">
             {{ user.submissionsCount }} zgłoszeń
           </span>
         </div>

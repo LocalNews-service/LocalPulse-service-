@@ -8,7 +8,7 @@ const route = useRoute();
   <div class="space-y-6">
     <h1 class="text-3xl font-black">Moduł w przygotowaniu</h1>
     <p class="text-muted-foreground">
-      Ścieżka <code class="rounded bg-slate-200 px-1">{{ route.path }}</code> zostanie podłączona w kolejnym etapie.
+      Ścieżka <code class="rounded bg-border px-1">{{ route.path }}</code> zostanie podłączona w kolejnym etapie.
     </p>
   </div>
 </template>

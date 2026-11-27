@@ -28,27 +28,27 @@ const { data: notifications } = useQuery({
 const stats = computed(() => {
   const list = submissions.value ?? [];
   return [
-    { label: pl.cms.stats.all, value: list.length, icon: Info, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: pl.cms.stats.all, value: list.length, icon: Info, color: "text-primary", bg: "bg-accent" },
     {
       label: pl.cms.stats.published,
       value: list.filter((item) => item.statusCode === "PUBLISHED").length,
       icon: CheckCircle,
-      color: "text-emerald-600",
-      bg: "bg-emerald-50",
+      color: "text-success",
+      bg: "bg-success/10",
     },
     {
       label: pl.cms.stats.inProgress,
       value: list.filter((item) => item.statusCode === "PENDING" || item.statusCode === "APPROVED").length,
       icon: Clock,
-      color: "text-amber-600",
-      bg: "bg-amber-50",
+      color: "text-urgent",
+      bg: "bg-urgent/10",
     },
     {
       label: pl.cms.stats.rejected,
       value: list.filter((item) => item.statusCode === "REJECTED").length,
       icon: AlertCircle,
-      color: "text-rose-600",
-      bg: "bg-rose-50",
+      color: "text-destructive",
+      bg: "bg-destructive/10",
     },
   ];
 });
@@ -58,8 +58,8 @@ const stats = computed(() => {
   <div class="space-y-8">
     <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
       <div class="space-y-1">
-        <h1 class="text-3xl font-black tracking-tight text-slate-900 md:text-5xl">{{ pl.cms.dashboardTitle }}</h1>
-        <p class="max-w-2xl text-base font-medium text-slate-500 md:text-lg">{{ pl.cms.dashboardSubtitle }}</p>
+        <h1 class="text-3xl font-black tracking-tight text-foreground md:text-5xl">{{ pl.cms.dashboardTitle }}</h1>
+        <p class="max-w-2xl text-base font-medium text-muted-foreground md:text-lg">{{ pl.cms.dashboardSubtitle }}</p>
       </div>
       <AppButton to="/user/new" size="lg" class="w-full rounded-2xl md:w-auto">
         {{ pl.cms.newSubmission }} <Plus class="ml-2 h-5 w-5" />
@@ -67,7 +67,7 @@ const stats = computed(() => {
     </div>
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-      <div v-for="stat in stats" :key="stat.label" class="rounded-2xl border-none bg-white p-5 shadow-sm">
+      <div v-for="stat in stats" :key="stat.label" class="rounded-2xl border-none bg-card p-5 shadow-sm">
         <div class="flex items-center gap-4">
           <div :class="`rounded-xl p-3 ${stat.bg}`">
             <component :is="stat.icon" :class="`h-5 w-5 ${stat.color}`" />
@@ -80,7 +80,7 @@ const stats = computed(() => {
       </div>
     </div>
 
-    <div class="rounded-2xl border-none bg-white p-5 shadow-sm">
+    <div class="rounded-2xl border-none bg-card p-5 shadow-sm">
       <div class="flex items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="rounded-xl bg-primary/10 p-3 text-primary">
@@ -128,7 +128,7 @@ const stats = computed(() => {
       <div
         v-for="submission in submissions"
         :key="submission.id"
-        class="flex items-center justify-between gap-4 rounded-xl bg-white p-4 shadow-sm"
+        class="flex items-center justify-between gap-4 rounded-xl bg-card p-4 shadow-sm"
       >
         <div>
           <StatusBadge :status="submission.status" />

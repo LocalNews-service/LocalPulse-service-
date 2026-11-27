@@ -59,7 +59,7 @@ async function onSubmit(): Promise<void> {
 }
 
 const inputClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30";
+  "h-11 w-full rounded-xl border border-border bg-muted/50 px-4 text-sm font-medium focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/30";
 </script>
 
 <template>
@@ -67,36 +67,36 @@ const inputClass =
     <h1 class="text-3xl font-black">Dodaj firmę do katalogu</h1>
     <form class="space-y-4" novalidate @submit.prevent="onSubmit">
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">Nazwa firmy</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">Nazwa firmy</label>
         <input v-model="form.name" :class="inputClass" data-testid="business-name" />
         <p v-if="errors.name" class="text-xs font-bold text-destructive">{{ errors.name }}</p>
       </div>
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">Branża</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">Branża</label>
         <select v-model="form.category" :class="inputClass">
           <option v-for="category in CATEGORIES" :key="category" :value="category">{{ category }}</option>
         </select>
       </div>
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">Opis</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">Opis</label>
         <textarea v-model="form.description" rows="5" :class="`${inputClass} h-auto py-3`" data-testid="business-description" />
         <p v-if="errors.description" class="text-xs font-bold text-destructive">{{ errors.description }}</p>
       </div>
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">Adres</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">Adres</label>
         <input v-model="form.address" :class="inputClass" />
         <p v-if="errors.address" class="text-xs font-bold text-destructive">{{ errors.address }}</p>
       </div>
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">Telefon</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">Telefon</label>
         <input v-model="form.phone" :class="inputClass" />
       </div>
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">E-mail</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">E-mail</label>
         <input v-model="form.email" type="email" :class="inputClass" />
       </div>
       <div>
-        <label class="text-xs font-bold uppercase tracking-wide text-slate-500">Strona WWW</label>
+        <label class="text-xs font-bold uppercase tracking-wide text-muted-foreground">Strona WWW</label>
         <input v-model="form.website" :class="inputClass" placeholder="https://..." />
       </div>
       <AppButton type="submit" :disabled="isSubmitting" data-testid="business-submit">

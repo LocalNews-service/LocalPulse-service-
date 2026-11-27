@@ -20,8 +20,8 @@ const { data: submissions, isLoading } = useQuery({
 <template>
   <div class="space-y-8">
     <div class="space-y-1">
-      <h1 class="text-3xl font-black tracking-tight text-slate-900 md:text-5xl">{{ pl.cms.historyTitle }}</h1>
-      <p class="text-lg text-slate-500">{{ pl.cms.historySubtitle }}</p>
+      <h1 class="text-3xl font-black tracking-tight text-foreground md:text-5xl">{{ pl.cms.historyTitle }}</h1>
+      <p class="text-lg text-muted-foreground">{{ pl.cms.historySubtitle }}</p>
     </div>
 
     <p v-if="isLoading">Ładowanie…</p>
@@ -30,7 +30,7 @@ const { data: submissions, isLoading } = useQuery({
       <div
         v-for="submission in submissions"
         :key="submission.id"
-        class="space-y-2 rounded-xl bg-white p-4 shadow-sm transition-colors hover:border-primary/20"
+        class="space-y-2 rounded-xl bg-card p-4 shadow-sm transition-colors hover:border-primary/20"
       >
         <div class="flex items-start justify-between gap-2">
           <StatusBadge :status="submission.status" />

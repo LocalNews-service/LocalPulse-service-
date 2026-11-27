@@ -151,14 +151,14 @@ async function handleSubmit(): Promise<void> {
       <p class="text-lg text-muted-foreground">{{ pl.cms.reportNewEventLead }}</p>
     </div>
 
-    <div v-if="isSuccess" class="mx-auto max-w-2xl rounded-[3rem] bg-white p-8 text-center shadow-sm md:p-16">
+    <div v-if="isSuccess" class="mx-auto max-w-2xl rounded-[3rem] bg-card p-8 text-center shadow-sm md:p-16">
       <div class="mb-8 flex justify-center">
-        <div class="rounded-[2rem] bg-emerald-100 p-6 text-emerald-500">
+        <div class="rounded-[2rem] bg-success/15 p-6 text-emerald-500">
           <CheckCircle class="h-16 w-16" />
         </div>
       </div>
       <h2 class="mb-4 text-3xl font-black md:text-5xl">Wielka robota!</h2>
-      <p class="mb-10 text-lg font-medium leading-relaxed text-slate-500 md:text-xl">
+      <p class="mb-10 text-lg font-medium leading-relaxed text-muted-foreground md:text-xl">
         Twoje zgłoszenie jest już w drodze do naszych redaktorów.
         <br class="hidden md:block" />
         Damy Ci znać, gdy tylko zostanie opublikowane.
@@ -168,23 +168,23 @@ async function handleSubmit(): Promise<void> {
       </AppButton>
     </div>
 
-    <div v-else class="mx-auto max-w-4xl overflow-hidden rounded-[2.5rem] bg-white shadow-sm">
-      <div class="border-b border-slate-100 bg-slate-50 p-6 md:p-12">
+    <div v-else class="mx-auto max-w-4xl overflow-hidden rounded-[2.5rem] bg-card shadow-sm">
+      <div class="border-b border-border bg-muted/50 p-6 md:p-12">
         <div class="flex flex-col justify-between gap-6 md:flex-row md:items-center">
           <div class="space-y-2">
-            <h2 class="text-3xl font-black leading-tight text-slate-900 md:text-4xl">
+            <h2 class="text-3xl font-black leading-tight text-foreground md:text-4xl">
               Powiedz nam, <br />
               co się dzieje.
             </h2>
-            <p class="text-base font-medium text-slate-500 md:text-lg">
+            <p class="text-base font-medium text-muted-foreground md:text-lg">
               Twój raport może zmienić bieg dnia innych mieszkańców.
             </p>
           </div>
-          <div class="hidden items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 md:flex">
+          <div class="hidden items-center gap-3 rounded-3xl border border-border bg-card p-4 md:flex">
             <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <Info class="h-5 w-5" />
             </div>
-            <p class="max-w-[120px] text-xs font-bold text-slate-500">Weryfikacja trwa zazwyczaj 15 minut.</p>
+            <p class="max-w-[120px] text-xs font-bold text-muted-foreground">Weryfikacja trwa zazwyczaj 15 minut.</p>
           </div>
         </div>
       </div>
@@ -196,36 +196,36 @@ async function handleSubmit(): Promise<void> {
               <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <User class="h-4 w-4" />
               </div>
-              <h3 class="text-sm font-black uppercase tracking-tight text-slate-400">Twój Profil</h3>
+              <h3 class="text-sm font-black uppercase tracking-tight text-muted-foreground">Twój Profil</h3>
             </div>
 
             <div class="space-y-5">
               <div>
-                <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Twoje Nazwisko</label>
+                <label class="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Twoje Nazwisko</label>
                 <input
                   v-model="form.name"
                   placeholder="Jan Kowalski"
-                  class="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 text-base font-bold transition-all focus:bg-white md:h-14"
+                  class="h-12 w-full rounded-2xl border border-border bg-muted/50 px-4 text-base font-bold transition-all focus:bg-card md:h-14"
                   data-testid="submission-name"
                 />
                 <p v-if="errors.name" class="text-[10px] font-bold text-destructive">{{ errors.name }}</p>
               </div>
               <div>
-                <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Kontakt E-mail</label>
+                <label class="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Kontakt E-mail</label>
                 <input
                   v-model="form.email"
                   type="email"
                   placeholder="jan@redakcja.pl"
-                  class="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 font-bold transition-all focus:bg-white md:h-14"
+                  class="h-12 w-full rounded-2xl border border-border bg-muted/50 px-4 font-bold transition-all focus:bg-card md:h-14"
                 />
                 <p v-if="errors.email" class="text-[10px] font-bold text-destructive">{{ errors.email }}</p>
               </div>
               <div>
-                <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Numer Telefonu</label>
+                <label class="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Numer Telefonu</label>
                 <input
                   v-model="form.phone"
                   placeholder="+48 000 000 000"
-                  class="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 font-bold transition-all focus:bg-white md:h-14"
+                  class="h-12 w-full rounded-2xl border border-border bg-muted/50 px-4 font-bold transition-all focus:bg-card md:h-14"
                 />
                 <p v-if="errors.phone" class="text-[10px] font-bold text-destructive">{{ errors.phone }}</p>
               </div>
@@ -237,18 +237,18 @@ async function handleSubmit(): Promise<void> {
               <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <MapPin class="h-4 w-4" />
               </div>
-              <h3 class="text-sm font-black uppercase tracking-tight text-slate-400">Gdzie i kiedy</h3>
+              <h3 class="text-sm font-black uppercase tracking-tight text-muted-foreground">Gdzie i kiedy</h3>
             </div>
 
             <div class="space-y-5">
               <div>
-                <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <label class="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
                   Miejsce (Opisz słownie)
                 </label>
                 <input
                   v-model="form.locationName"
                   placeholder="np. Skrzyżowanie Głogowskiej i Roosevelta"
-                  class="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 font-bold transition-all focus:bg-white md:h-14"
+                  class="h-12 w-full rounded-2xl border border-border bg-muted/50 px-4 font-bold transition-all focus:bg-card md:h-14"
                 />
                 <p v-if="errors.locationName" class="text-[10px] font-bold text-destructive">
                   {{ errors.locationName }}
@@ -260,19 +260,19 @@ async function handleSubmit(): Promise<void> {
 
               <div class="grid grid-cols-2 gap-4">
                 <div>
-                  <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Data</label>
+                  <label class="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Data</label>
                   <input
                     v-model="form.date"
                     type="date"
-                    class="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 font-bold md:h-14"
+                    class="h-12 w-full rounded-2xl border border-border bg-muted/50 px-4 font-bold md:h-14"
                   />
                 </div>
                 <div>
-                  <label class="text-[10px] font-black uppercase tracking-widest text-slate-500">Godzina</label>
+                  <label class="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Godzina</label>
                   <input
                     v-model="form.time"
                     type="time"
-                    class="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 font-bold md:h-14"
+                    class="h-12 w-full rounded-2xl border border-border bg-muted/50 px-4 font-bold md:h-14"
                   />
                 </div>
               </div>
@@ -286,15 +286,15 @@ async function handleSubmit(): Promise<void> {
             <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <FileText class="h-4 w-4" />
             </div>
-            <h3 class="text-sm font-black uppercase tracking-tight text-slate-400">Opis zdarzenia</h3>
+            <h3 class="text-sm font-black uppercase tracking-tight text-muted-foreground">Opis zdarzenia</h3>
           </div>
           <textarea
             v-model="form.description"
             placeholder="Opisz sytuację ze szczegółami... Co się stało? Czy są utrudnienia?"
-            class="min-h-[140px] w-full resize-none rounded-[2rem] border border-slate-200 bg-slate-50 p-6 text-base font-medium transition-all focus:bg-white md:min-h-[180px]"
+            class="min-h-[140px] w-full resize-none rounded-[2rem] border border-border bg-muted/50 p-6 text-base font-medium transition-all focus:bg-card md:min-h-[180px]"
             data-testid="submission-description"
           />
-          <p class="text-right text-[10px] font-black uppercase tracking-tighter text-slate-400">Minimum 10 znaków.</p>
+          <p class="text-right text-[10px] font-black uppercase tracking-tighter text-muted-foreground">Minimum 10 znaków.</p>
           <p v-if="errors.description" class="text-[10px] font-bold text-destructive">{{ errors.description }}</p>
         </div>
 
@@ -303,7 +303,7 @@ async function handleSubmit(): Promise<void> {
             <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
               <Camera class="h-4 w-4" />
             </div>
-            <h3 class="text-sm font-black uppercase tracking-tight text-slate-400">Dowody zdjęciowe</h3>
+            <h3 class="text-sm font-black uppercase tracking-tight text-muted-foreground">Dowody zdjęciowe</h3>
           </div>
 
           <input ref="fileInput" type="file" accept="image/*" capture="environment" multiple class="hidden" @change="addImages" />
@@ -317,7 +317,7 @@ async function handleSubmit(): Promise<void> {
               <img :src="image.preview" :alt="`Zdjęcie ${index + 1}`" class="absolute inset-0 h-full w-full object-cover" />
               <button
                 type="button"
-                class="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-white shadow-md"
+                class="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-destructive/100 text-primary-foreground shadow-md"
                 aria-label="Usuń zdjęcie"
                 @click="removeImage(index)"
               >
@@ -327,23 +327,23 @@ async function handleSubmit(): Promise<void> {
             <button
               v-if="images.length < 5"
               type="button"
-              class="group flex aspect-square flex-col items-center justify-center gap-3 rounded-[2rem] border-2 border-dashed border-slate-200 bg-slate-50 transition-all hover:border-primary hover:bg-slate-100 hover:text-primary"
+              class="group flex aspect-square flex-col items-center justify-center gap-3 rounded-[2rem] border-2 border-dashed border-border bg-muted/50 transition-all hover:border-primary hover:bg-accent hover:text-primary"
               data-testid="submission-add-photo"
               @click="fileInput?.click()"
             >
-              <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm">
-                <Plus class="h-6 w-6 text-slate-400 group-hover:text-primary" />
+              <div class="flex h-10 w-10 items-center justify-center rounded-2xl bg-card shadow-sm">
+                <Plus class="h-6 w-6 text-muted-foreground group-hover:text-primary" />
               </div>
-              <span class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400 group-hover:text-primary">
+              <span class="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-primary">
                 Dodaj
               </span>
             </button>
           </div>
 
-          <div class="flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
-            <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+          <div class="flex items-center gap-4 rounded-2xl bg-muted/50 p-4">
+            <div class="h-2 flex-1 overflow-hidden rounded-full bg-border">
               <div
-                :class="cn('h-full transition-all duration-500', images.length < 2 ? 'bg-rose-500' : 'bg-emerald-500')"
+                :class="cn('h-full transition-all duration-500', images.length < 2 ? 'bg-destructive/100' : 'bg-success')"
                 :style="{ width: `${requiredProgress}%` }"
               />
             </div>
@@ -351,7 +351,7 @@ async function handleSubmit(): Promise<void> {
               :class="
                 cn(
                   'whitespace-nowrap text-[10px] font-black uppercase tracking-widest',
-                  images.length >= 2 ? 'text-emerald-500' : 'text-slate-400',
+                  images.length >= 2 ? 'text-emerald-500' : 'text-muted-foreground',
                 )
               "
             >
