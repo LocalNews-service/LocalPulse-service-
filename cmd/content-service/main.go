@@ -54,7 +54,7 @@ func main() {
 	personalization := personalizationsvc.NewHandlers(repo.NewPreferences(pool.Pool))
 	pushSender := push.New(cfg)
 	pushes := pushsvc.NewHandlers(repo.NewPush(pool.Pool), pushSender)
-	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool))
+	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool), repo.NewJsErrors(pool.Pool))
 	experiments := expsvc.NewHandlers(repo.NewExperiments(pool.Pool))
 
 	mux := httpx.NewMux()
@@ -94,6 +94,8 @@ func main() {
 	mux.HandleFunc(http.MethodPost, "/push/subscribe", pushes.Subscribe)
 	mux.HandleFunc(http.MethodPost, "/push/unsubscribe", pushes.Unsubscribe)
 	mux.HandleFunc(http.MethodPost, "/analytics/vitals", analytics.Collect)
+	mux.HandleFunc(http.MethodPost, "/analytics/session", analytics.StartSession)
+	mux.HandleFunc(http.MethodPost, "/analytics/errors", analytics.CollectError)
 	mux.HandleFunc(http.MethodPost, "/experiments/track", experiments.Track)
 	mux.HandleFunc(http.MethodGet, "/experiments/:key", experiments.Assign)
 	mux.HandleFunc(http.MethodPost, "/newsletter/subscribe", newsletters.Subscribe)
@@ -132,6 +134,7 @@ func main() {
 	})
 	editor.HandleFunc(http.MethodPost, "/push/nearby", pushes.NotifyNearby)
 	editor.HandleFunc(http.MethodGet, "/analytics/vitals", analytics.Summary)
+	editor.HandleFunc(http.MethodGet, "/analytics/errors", analytics.ErrorRate)
 	editor.HandleFunc(http.MethodGet, "/experiments/:key/results", experiments.Results)
 
 	editor.HandleFunc(http.MethodGet, "/newsletter", newsletters.List)

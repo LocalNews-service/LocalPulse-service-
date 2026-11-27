@@ -41,7 +41,7 @@ func main() {
 	}
 	defer pool.Close()
 
-	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool))
+	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool), repo.NewJsErrors(pool.Pool))
 	experiments := expsvc.NewHandlers(repo.NewExperiments(pool.Pool))
 	ads := marketplacerepo.New(pool.Pool)
 	handlers := marketplacesvc.NewHandlers(ads, repo.NewNotifier(pool.Pool), repo.NewWorkflow(pool.Pool),
@@ -83,6 +83,7 @@ func main() {
 	editor.HandleFunc(http.MethodGet, "/reports", handlers.Reports)
 	editor.HandleFunc(http.MethodPatch, "/reports/:id", handlers.UpdateReport)
 	editor.HandleFunc(http.MethodGet, "/analytics/vitals", analytics.Summary)
+	editor.HandleFunc(http.MethodGet, "/analytics/errors", analytics.ErrorRate)
 	editor.HandleFunc(http.MethodGet, "/experiments/:key/results", experiments.Results)
 
 	mux := httpx.NewMux()
