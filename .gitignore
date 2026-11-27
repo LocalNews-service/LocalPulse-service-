@@ -39,3 +39,4 @@ server/data/security-events.json
 .env.local
 TASK.md
 info.md
+docs/RUN.md
