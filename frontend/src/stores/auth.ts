@@ -133,9 +133,7 @@ export const useAuthStore = defineStore("auth", () => {
   async function logout(): Promise<void> {
     const activeToken = token.value;
     clearSession();
-    if (activeToken) {
-      await logoutRequest(activeToken).catch(() => undefined);
-    }
+    await logoutRequest(activeToken).catch(() => undefined);
   }
 
   async function getToken(): Promise<string | null> {
