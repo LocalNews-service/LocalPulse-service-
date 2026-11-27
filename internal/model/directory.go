@@ -1,22 +1,10 @@
 package model
 
-import "time"
+import (
+	"time"
 
-type OpeningHours struct {
-	Open  string `json:"open"`
-	Close string `json:"close"`
-	Closed bool  `json:"closed"`
-}
-
-type WeekOpeningHours struct {
-	Monday    OpeningHours `json:"monday"`
-	Tuesday   OpeningHours `json:"tuesday"`
-	Wednesday OpeningHours `json:"wednesday"`
-	Thursday  OpeningHours `json:"thursday"`
-	Friday    OpeningHours `json:"friday"`
-	Saturday  OpeningHours `json:"saturday"`
-	Sunday    OpeningHours `json:"sunday"`
-}
+	"github.com/localpulse/service/internal/directory"
+)
 
 type BusinessReview struct {
 	ID        string  `json:"id"`
@@ -45,7 +33,7 @@ type DirectoryBusiness struct {
 	Website      *string         `json:"website"`
 	Lat          *float64        `json:"lat"`
 	Lng          *float64        `json:"lng"`
-	OpeningHours *WeekOpeningHours `json:"openingHours,omitempty"`
+	OpeningHours *directory.Week `json:"openingHours,omitempty"`
 	IsOpenNow    bool            `json:"isOpenNow"`
 	IsPromoted   bool            `json:"isPromoted"`
 	Rating       BusinessRating  `json:"rating"`

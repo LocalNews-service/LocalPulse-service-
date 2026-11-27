@@ -15,6 +15,7 @@ export interface MapMarker {
   highlight?: boolean;
   color?: string;
   pulse?: boolean;
+  count?: number;
 }
 
 const props = withDefaults(
@@ -53,16 +54,22 @@ L.Icon.Default.mergeOptions({
 
 const iconCache = new Map<string, L.DivIcon>();
 
-function severityIcon(color: string, pulse: boolean): L.DivIcon {
-  const key = `${color}-${pulse}`;
+function severityIcon(color: string, pulse: boolean, count?: number): L.DivIcon {
+  const key = `${color}-${pulse}-${count ?? ""}`;
   const cached = iconCache.get(key);
   if (cached) return cached;
 
+  const size = count ? Math.min(56, 26 + Math.log2(count + 1) * 8) : 22;
+  const label = count && count > 1 ? `<span style="font:800 12px/1 system-ui,sans-serif;margin-left:4px">${count}</span>` : "";
+  const body = count
+    ? `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;background:${color};color:#fff;border:3px solid white;border-radius:999px;box-shadow:0 8px 22px rgba(15,23,42,.35)"><span style="width:8px;height:8px;background:#fff;border-radius:999px"></span>${label}</div>`
+    : `<div style="width:22px;height:22px;background:${color};border:3px solid white;border-radius:999px;box-shadow:0 8px 22px rgba(15,23,42,.35);${pulse ? `animation:lp-pulse 1.5s infinite;` : ""}"></div><style>@keyframes lp-pulse{0%,100%{box-shadow:0 0 0 0 ${color}88}50%{box-shadow:0 0 0 12px ${color}00}}</style>`;
+
   const icon = L.divIcon({
     className: "",
-    html: `<div style="width:22px;height:22px;background:${color};border:3px solid white;border-radius:999px;box-shadow:0 8px 22px rgba(15,23,42,.35);${pulse ? `animation:lp-pulse 1.5s infinite;` : ""}"></div><style>@keyframes lp-pulse{0%,100%{box-shadow:0 0 0 0 ${color}88}50%{box-shadow:0 0 0 12px ${color}00}}</style>`,
-    iconSize: [22, 22],
-    iconAnchor: [11, 11],
+    html: body,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
   });
 
   iconCache.set(key, icon);
@@ -81,7 +88,7 @@ function renderMarkers(): void {
 
   for (const marker of props.markers) {
     const point = L.marker([marker.lat, marker.lng], {
-      icon: marker.color ? severityIcon(marker.color, marker.pulse ?? false) : undefined,
+      icon: marker.color || marker.count ? severityIcon(marker.color ?? "#2563eb", marker.pulse ?? false, marker.count) : undefined,
     });
     if (marker.title) {
       point.bindPopup(

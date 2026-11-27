@@ -63,6 +63,15 @@ services:
       HTTP_ADDR: ":8080"
       DATABASE_URL: ${DATABASE_URL:-postgres://localpulse:localpulse@postgres:5432/localpulse?sslmode=disable}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-http://localhost:8080}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      NEWSLETTER_FROM_NAME: ${NEWSLETTER_FROM_NAME:-Panorama Kraju}
+      NEWSLETTER_FROM_EMAIL: ${NEWSLETTER_FROM_EMAIL:-newsletter@panoramakraju.pl}
+      NEWSLETTER_RATE_PER_HOUR: ${NEWSLETTER_RATE_PER_HOUR:-5}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

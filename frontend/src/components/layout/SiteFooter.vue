@@ -2,6 +2,7 @@
 import { Building2, FileText, Github, Mail, MapPin, Megaphone, Phone, Sparkles } from "lucide-vue-next";
 import pl from "@/i18n/pl";
 import BrandMark from "@/components/brand/BrandMark.vue";
+import NewsletterSignup from "@/components/public/NewsletterSignup.vue";
 
 const legalLinks = [
   { to: "/o-nas", label: pl.footer.about },
@@ -13,6 +14,10 @@ const legalLinks = [
 ];
 
 const year = new Date().getFullYear();
+
+function openCookieSettings(): void {
+  window.dispatchEvent(new Event("lp:open-cookie-settings"));
+}
 </script>
 
 <template>
@@ -98,11 +103,26 @@ const year = new Date().getFullYear();
             {{ pl.footer.seeEvents }}
           </RouterLink>
         </div>
+
+        <NewsletterSignup class="lg:col-span-4" />
       </div>
 
       <div class="mt-10 border-t border-white/15 pt-6">
         <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <nav class="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+            <a href="/rss/artykuly.xml" class="text-primary-foreground/75 transition-colors hover:text-white">
+              RSS artykuły
+            </a>
+            <a href="/rss/ogloszenia.xml" class="text-primary-foreground/75 transition-colors hover:text-white">
+              RSS ogłoszenia
+            </a>
+            <button
+              type="button"
+              class="text-primary-foreground/75 transition-colors hover:text-white"
+              @click="openCookieSettings"
+            >
+              Prywatność i cookies
+            </button>
             <RouterLink
               v-for="item in legalLinks"
               :key="item.to"

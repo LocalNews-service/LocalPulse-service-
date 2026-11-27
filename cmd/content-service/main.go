@@ -9,13 +9,18 @@ import (
 	"github.com/localpulse/service/internal/authsvc"
 	"github.com/localpulse/service/internal/chatbotsvc"
 	"github.com/localpulse/service/internal/config"
+	"github.com/localpulse/service/internal/consentsvc"
 	"github.com/localpulse/service/internal/contentsvc"
+	"github.com/localpulse/service/internal/directorysvc"
+	"github.com/localpulse/service/internal/feedsvc"
 	"github.com/localpulse/service/internal/httpx"
+	"github.com/localpulse/service/internal/newsletter"
+	"github.com/localpulse/service/internal/newslettersvc"
 	"github.com/localpulse/service/internal/repo"
 	"github.com/localpulse/service/internal/searchsvc"
 )
 
-var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/posts"}
+var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/posts", "/editor/newsletter"}
 
 func main() {
 	cfg, err := config.Load("content-service")
@@ -32,6 +37,11 @@ func main() {
 	handlers := contentsvc.NewHandlers(repo.NewContent(pool.Pool), repo.NewPortal(pool.Pool),
 		repo.NewAuthor(pool.Pool), repo.NewTags(pool.Pool), repo.NewCommunity(pool.Pool))
 	chatbot := chatbotsvc.NewHandlers(repo.NewSubmissions(pool.Pool))
+	feeds := feedsvc.NewHandlers(repo.NewFeed(pool.Pool), cfg)
+	directory := directorysvc.NewHandlers(repo.NewDirectory(pool.Pool))
+	consents := consentsvc.NewHandlers(repo.NewConsents(pool.Pool))
+	mailer := newsletter.New(cfg)
+	newsletters := newslettersvc.NewHandlers(repo.NewNewsletter(pool.Pool), mailer, cfg.NewsletterRatePerHour)
 	search := searchsvc.NewHandlers(repo.NewSearch(pool.Pool))
 
 	mux := httpx.NewMux()
@@ -48,6 +58,22 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/authors/:slug", handlers.Author)
 	mux.HandleFunc(http.MethodGet, "/tags", handlers.Tags)
 	mux.HandleFunc(http.MethodGet, "/tags/:slug", handlers.Tag)
+	mux.HandleFunc(http.MethodGet, "/rss/artykuly.xml", feeds.ArticlesRSS)
+	mux.HandleFunc(http.MethodGet, "/atom/artykuly.xml", feeds.ArticlesAtom)
+	mux.HandleFunc(http.MethodGet, "/rss/ogloszenia.xml", feeds.OffersRSS)
+	mux.HandleFunc(http.MethodGet, "/sitemap.xml", feeds.Sitemap)
+	mux.HandleFunc(http.MethodGet, "/robots.txt", feeds.Robots)
+	mux.HandleFunc(http.MethodGet, "/businesses", directory.Businesses)
+	mux.HandleFunc(http.MethodGet, "/businesses/categories", directory.Categories)
+	mux.HandleFunc(http.MethodGet, "/businesses/map", directory.Map)
+	mux.HandleFunc(http.MethodPost, "/businesses/:slug/reviews", directory.Review)
+	mux.HandleFunc(http.MethodGet, "/businesses/:slug", directory.Business)
+	mux.HandleFunc(http.MethodPost, "/consent", consents.Save)
+	mux.HandleFunc(http.MethodGet, "/consent/history", consents.History)
+	mux.HandleFunc(http.MethodPost, "/newsletter/subscribe", newsletters.Subscribe)
+	mux.HandleFunc(http.MethodGet, "/newsletter/confirm", newsletters.Confirm)
+	mux.HandleFunc(http.MethodGet, "/newsletter/unsubscribe", newsletters.Unsubscribe)
+	mux.HandleFunc(http.MethodGet, "/newsletter/status", newsletters.Status)
 	mux.HandleFunc(http.MethodGet, "/incidents", handlers.Posts)
 	mux.HandleFunc(http.MethodGet, "/incidents/trending", handlers.Trending)
 	mux.HandleFunc(http.MethodGet, "/incidents/search", handlers.Search)
@@ -75,6 +101,9 @@ func main() {
 	editor.HandleFunc(http.MethodPut, "/authors/me", handlers.UpsertAuthorProfile)
 	editor.HandleFunc(http.MethodPut, "/posts/:slug/tags", handlers.AttachTags)
 
+	editor.HandleFunc(http.MethodGet, "/newsletter", newsletters.List)
+	editor.HandleFunc(http.MethodDelete, "/newsletter/:id", newsletters.Remove)
+
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
 	for _, prefix := range contentEditorPrefixes {
 		mux.Handle(httpx.MethodAny, prefix, editorHandler)
@@ -92,7 +121,7 @@ func main() {
 
 // publicAliases are the content addresses the frontend calls without a session.
 var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages",
-	"/chatbot", "/search", "/authors", "/tags"}
+	"/chatbot", "/search", "/authors", "/tags", "/businesses", "/consent", "/newsletter"}
 
 // mountAPIAliases mounts the public content addresses under /api, where the
 // browser proxy sends them. The session header still reaches the handlers, so

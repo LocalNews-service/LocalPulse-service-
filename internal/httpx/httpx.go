@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"runtime/debug"
 	"strings"
@@ -176,4 +177,27 @@ func Chain(handler http.Handler, middlewares ...func(http.Handler) http.Handler)
 		wrapped = middlewares[index](wrapped)
 	}
 	return wrapped
+}
+
+// ClientAddress is the address a request came from: the first forwarded hop
+// when a proxy sits in front, otherwise the connection itself.
+func ClientAddress(r *http.Request) string {
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		if candidate := strings.TrimSpace(strings.Split(forwarded, ",")[0]); candidate != "" {
+			return candidate
+		}
+	}
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		return host
+	}
+	return r.RemoteAddr
+}
+
+// TrimHeader keeps a header value to a sane length before it is stored.
+func TrimHeader(value string, max int) string {
+	trimmed := strings.TrimSpace(value)
+	if len(trimmed) <= max {
+		return trimmed
+	}
+	return trimmed[:max]
 }

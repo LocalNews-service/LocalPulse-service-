@@ -212,6 +212,12 @@ func gatewayRoutes(cfg config.Config) []route {
 		{prefix: "/pages", target: cfg.ContentURL},
 		{prefix: "/authors", target: cfg.ContentURL},
 		{prefix: "/tags", target: cfg.ContentURL},
+		{prefix: "/consent", target: cfg.ContentURL},
+		{prefix: "/newsletter", target: cfg.ContentURL},
+		{prefix: "/rss", target: cfg.ContentURL},
+		{prefix: "/atom", target: cfg.ContentURL},
+		{prefix: "/sitemap.xml", target: cfg.ContentURL},
+		{prefix: "/robots.txt", target: cfg.ContentURL},
 		{prefix: "/marketplace", target: cfg.MarketplaceURL},
 		{prefix: "/ads", target: cfg.MarketplaceURL, rewrite: "/marketplace/ads"},
 		{prefix: "/favorites", target: cfg.MarketplaceURL, rewrite: "/marketplace/favorites"},
@@ -230,6 +236,7 @@ func gatewayRoutes(cfg config.Config) []route {
 		{prefix: "/editor/portal", target: cfg.ContentURL},
 		{prefix: "/editor/site-pages", target: cfg.ContentURL},
 		{prefix: "/editor/authors", target: cfg.ContentURL},
+		{prefix: "/editor/newsletter", target: cfg.ContentURL},
 		{prefix: "/editor/marketplace", target: cfg.MarketplaceURL},
 		{prefix: "/editor/reports", target: cfg.MarketplaceURL},
 		{
@@ -243,7 +250,7 @@ func gatewayRoutes(cfg config.Config) []route {
 		{
 			prefix:  "/editor",
 			target:  cfg.ModerationURL,
-			exclude: []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/marketplace", "/editor/reports", "/editor/posts"},
+			exclude: []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/newsletter", "/editor/marketplace", "/editor/reports", "/editor/posts"},
 		},
 		{prefix: "/content", target: cfg.ContentURL},
 	}

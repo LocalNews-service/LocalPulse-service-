@@ -10,8 +10,11 @@ ALTER TABLE "BusinessListing" ADD COLUMN "lng" DOUBLE PRECISION;
 ALTER TABLE "BusinessListing" ADD COLUMN "openingHours" JSONB;
 ALTER TABLE "BusinessListing" ADD COLUMN "updatedAtDirectory" TIMESTAMP(3);
 
-UPDATE "BusinessListing" SET "slug" = lower(regexp_replace("name", '[^a-zA-Z0-9]+', '-', 'g'))
+UPDATE "BusinessListing"
+SET "slug" = trim(both '-' from lower(regexp_replace("name", '[^a-zA-Z0-9]+', '-', 'g'))) || '-' || left("id", 6)
 WHERE "slug" IS NULL;
+
+UPDATE "BusinessListing" SET "slug" = 'firma-' || left("id", 8) WHERE "slug" = '' OR "slug" IS NULL;
 
 CREATE UNIQUE INDEX "BusinessListing_slug_key" ON "BusinessListing"("slug");
 CREATE INDEX "BusinessListing_status_category_idx" ON "BusinessListing"("status", "category");

@@ -9,7 +9,8 @@ import MarketplaceAdCard from "@/components/marketplace/MarketplaceAdCard.vue";
 import BrandMark from "@/components/brand/BrandMark.vue";
 import MarketplaceAdFilters, { type AdsFilterValue } from "@/components/marketplace/MarketplaceAdFilters.vue";
 import MarketplaceAdMap from "@/components/marketplace/MarketplaceAdMap.vue";
-import { fetchMarketplaceAds, fetchMarketplaceCategories } from "@/api/marketplace.api";
+import SavedSearchesPanel from "@/components/marketplace/SavedSearchesPanel.vue";
+import { fetchMarketplaceAds, fetchMarketplaceCategories, fetchMarketplaceFacets } from "@/api/marketplace.api";
 import type { MarketplaceFilter } from "@/api/marketplace.api";
 import { useAdsFavorites } from "@/composables/useAdsFavorites";
 import { useSeo } from "@/composables/useSeo";
@@ -89,6 +90,31 @@ const adsQuery = useQuery({
   queryKey: computed(() => ["marketplace", "ads", apiFilter.value]),
   queryFn: () => fetchMarketplaceAds(apiFilter.value),
   staleTime: 20_000,
+});
+
+const facetsQuery = useQuery({
+  queryKey: computed(() => ["marketplace", "facets", apiFilter.value]),
+  queryFn: () => fetchMarketplaceFacets(apiFilter.value),
+  staleTime: 60_000,
+});
+
+const facets = computed(() => facetsQuery.data.value);
+
+const cityChips = computed(() => facets.value?.cities.slice(0, 8) ?? []);
+const categoryChips = computed(() => facets.value?.categories.slice(0, 8) ?? []);
+
+const savedSearchQuery = computed(() => {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(route.query)) {
+    if (typeof value === "string" && value) params.set(key, value);
+  }
+  params.delete("page");
+  return params.toString();
+});
+
+const savedSearchLabel = computed(() => {
+  const parts = [filters.value.search, filters.value.city, filters.value.category].filter(Boolean);
+  return parts.join(" · ") || "Wszystkie oferty";
 });
 
 const ads = computed(() => adsQuery.data.value?.data ?? []);
@@ -194,9 +220,35 @@ function openAd(id: string): void {
           @update:model-value="setFilters"
           @reset="resetFilters"
         />
+        <SavedSearchesPanel class="mt-4" :query="savedSearchQuery" :filters-label="savedSearchLabel" />
       </aside>
 
       <section class="min-w-0">
+        <div v-if="cityChips.length || categoryChips.length" class="mb-4 flex flex-wrap gap-2">
+          <button
+            v-for="chip in cityChips"
+            :key="`city-${chip.value}`"
+            type="button"
+            class="rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors"
+            :class="filters.city === chip.value ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'"
+            @click="updateQuery({ city: filters.city === chip.value ? undefined : chip.value })"
+          >
+            {{ chip.label }}
+            <span class="ml-1 text-xs opacity-70">{{ chip.count }}</span>
+          </button>
+          <button
+            v-for="chip in categoryChips"
+            :key="`category-${chip.value}`"
+            type="button"
+            class="rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors"
+            :class="filters.category === chip.value ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted'"
+            @click="updateQuery({ category: filters.category === chip.value ? undefined : chip.value })"
+          >
+            {{ chip.label }}
+            <span class="ml-1 text-xs opacity-70">{{ chip.count }}</span>
+          </button>
+        </div>
+
         <div class="mb-4 flex items-center justify-between">
           <div>
             <h2 class="text-xl font-black">

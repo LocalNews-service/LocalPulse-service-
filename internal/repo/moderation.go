@@ -154,11 +154,11 @@ type CreateBusinessInput struct {
 func (r *Moderation) CreateBusiness(ctx context.Context, input CreateBusinessInput) (model.BusinessListing, error) {
 	var id string
 	err := r.pool.QueryRow(ctx, `
-		INSERT INTO "BusinessListing" (id, "userId", name, description, category, address, phone, email, website, "updatedAt")
-		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, now())
+		INSERT INTO "BusinessListing" (id, "userId", name, slug, description, category, address, phone, email, website, "updatedAt")
+		VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, $9, now())
 		RETURNING id`,
-		input.UserID, input.Name, input.Description, input.Category, input.Address,
-		input.Phone, input.Email, input.Website).Scan(&id)
+		input.UserID, input.Name, model.Slugify(input.Name), input.Description, input.Category,
+		input.Address, input.Phone, input.Email, input.Website).Scan(&id)
 	if err != nil {
 		return model.BusinessListing{}, err
 	}
