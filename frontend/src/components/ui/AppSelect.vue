@@ -9,8 +9,9 @@ const props = withDefaults(
     options: { value: string; label: string }[];
     placeholder?: string;
     class?: string;
+    invalid?: boolean;
   }>(),
-  { modelValue: "", placeholder: undefined, class: undefined },
+  { modelValue: "", placeholder: undefined, class: undefined, invalid: false },
 );
 
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
@@ -21,7 +22,10 @@ const emit = defineEmits<{ "update:modelValue": [value: string] }>();
     :value="props.modelValue"
     :class="
       cn(
-        'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-10 w-full rounded-md border bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
+        props.invalid
+          ? 'border-destructive focus-visible:ring-destructive'
+          : 'border-input focus-visible:ring-ring',
         props.class,
       )
     "
