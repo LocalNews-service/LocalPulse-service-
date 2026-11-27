@@ -10,12 +10,16 @@ import (
 )
 
 type Handlers struct {
-	content *repo.Content
-	portal  *repo.Portal
+	content   *repo.Content
+	portal    *repo.Portal
+	authors   *repo.Author
+	tags      *repo.Tags
+	community *repo.Community
 }
 
-func NewHandlers(content *repo.Content, portal *repo.Portal) *Handlers {
-	return &Handlers{content: content, portal: portal}
+func NewHandlers(content *repo.Content, portal *repo.Portal, authors *repo.Author,
+	tags *repo.Tags, community *repo.Community) *Handlers {
+	return &Handlers{content: content, portal: portal, authors: authors, tags: tags, community: community}
 }
 
 const (

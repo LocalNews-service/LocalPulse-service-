@@ -21,7 +21,8 @@ func NewContent(pool *pgxpool.Pool) *Content {
 const postSelect = `
 	SELECT p.id, p.slug, p.title, p.summary, p.content, p."categoryId", c.slug,
 		p.severity::text, p.location, p.lat, p.lng, p."publishedAt",
-		COALESCE(p."imageUrl", ''), p."isBreaking", p."isLive", p.views, p.comments,
+		COALESCE(p."imageUrl", ''), p."isBreaking", p."isLive", p.views,
+		(SELECT count(*) FROM "PostComment" pc WHERE pc."postId" = p.id),
 		COALESCE(u.name, 'Redakcja')
 	FROM "Post" p
 	JOIN "Category" c ON c.id = p."categoryId"

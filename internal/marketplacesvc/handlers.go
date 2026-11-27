@@ -14,13 +14,16 @@ import (
 )
 
 type Handlers struct {
-	repo     *marketplacerepo.Repo
-	notify   *repo.Notifier
-	workflow *repo.Workflow
+	repo      *marketplacerepo.Repo
+	notify    *repo.Notifier
+	workflow  *repo.Workflow
+	community *repo.Community
+	saved     *repo.SavedSearches
 }
 
-func NewHandlers(ads *marketplacerepo.Repo, notify *repo.Notifier, workflow *repo.Workflow) *Handlers {
-	return &Handlers{repo: ads, notify: notify, workflow: workflow}
+func NewHandlers(ads *marketplacerepo.Repo, notify *repo.Notifier, workflow *repo.Workflow,
+	community *repo.Community, saved *repo.SavedSearches) *Handlers {
+	return &Handlers{repo: ads, notify: notify, workflow: workflow, community: community, saved: saved}
 }
 
 const (
@@ -31,7 +34,6 @@ const (
 	commentLimit     = 50
 	autocompleteLen  = 10
 	defaultPlan      = "BASIC_7D"
-	communityAdType  = "COMMUNITY"
 )
 
 func (h *Handlers) Categories(w http.ResponseWriter, r *http.Request) error {
@@ -51,24 +53,10 @@ func (h *Handlers) Ads(w http.ResponseWriter, r *http.Request) error {
 		limit = maxPageLimit
 	}
 
-	filters := marketplacerepo.Filters{
-		Status:      upperQuery(query.Get("status")),
-		Type:        upperQuery(query.Get("type")),
-		CategoryID:  query.Get("categoryId"),
-		City:        query.Get("city"),
-		Condition:   upperQuery(query.Get("condition")),
-		Search:      strings.TrimSpace(query.Get("q")),
-		SortBy:      query.Get("sort"),
-		HasImage:    parseBoolQuery(query, "hasImage"),
-		MinPrice:    floatQuery(query.Get("minPrice")),
-		MaxPrice:    floatQuery(query.Get("maxPrice")),
-		UserLat:     floatQuery(query.Get("lat")),
-		UserLng:     floatQuery(query.Get("lng")),
-		Radius:      floatQuery(query.Get("radius")),
-		OwnerUserID: query.Get("userId"),
-		Limit:       limit,
-		Offset:      (page - 1) * limit,
-	}
+	filters := filtersFromQuery(query, true)
+	filters.Status = upperQuery(query.Get("status"))
+	filters.Limit = limit
+	filters.Offset = (page - 1) * limit
 
 	ads, total, err := h.repo.List(r.Context(), filters)
 	if err != nil {
@@ -109,23 +97,10 @@ func (h *Handlers) PublicAds(w http.ResponseWriter, r *http.Request) error {
 		limit = maxPageLimit
 	}
 
-	filters := marketplacerepo.Filters{
-		Status:      publicStatus(query.Get("status")),
-		Type:        upperQuery(query.Get("type")),
-		CategoryID:  categoryQuery(query),
-		City:        query.Get("city"),
-		Condition:   upperQuery(query.Get("condition")),
-		Search:      strings.TrimSpace(query.Get("q")),
-		SortBy:      query.Get("sort"),
-		HasImage:    parseBoolQuery(query, "hasImage"),
-		MinPrice:    floatQuery(query.Get("minPrice")),
-		MaxPrice:    floatQuery(query.Get("maxPrice")),
-		UserLat:     floatQuery(query.Get("lat")),
-		UserLng:     floatQuery(query.Get("lng")),
-		Radius:      floatQuery(query.Get("radius")),
-		Limit:       limit,
-		Offset:      (page - 1) * limit,
-	}
+	filters := filtersFromQuery(query, false)
+	filters.Status = publicStatus(query.Get("status"))
+	filters.Limit = limit
+	filters.Offset = (page - 1) * limit
 
 	ads, total, err := h.repo.List(r.Context(), filters)
 	if err != nil {
@@ -467,10 +442,6 @@ func (h *Handlers) AddComment(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return marketplaceError(err)
 	}
-	if ad.Type != communityAdType {
-		return httpx.BadRequest("Komentarze są dostępne tylko przy ogłoszeniach grzecznościowych", httpx.FieldDetail{Field: "type", Message: "COMMENTS_DISABLED"})
-	}
-
 	comment, err := h.repo.Comment(r.Context(), principal.UserID, ad.ID, strings.TrimSpace(payload.Content))
 	if err != nil {
 		return err
@@ -483,6 +454,8 @@ type reactionRequest struct {
 	Type string `json:"type"`
 }
 
+// React records a reader's reaction to an offer and answers with the new
+// tally. The same reactions serve articles, so the client has one component.
 func (h *Handlers) React(w http.ResponseWriter, r *http.Request) error {
 	principal, ok := auth.PrincipalFrom(r.Context())
 	if !ok {
@@ -494,23 +467,44 @@ func (h *Handlers) React(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	reactionType := strings.ToUpper(strings.TrimSpace(payload.Type))
-	if reactionType == "" {
-		return httpx.BadRequest("Błąd walidacji", httpx.FieldDetail{Field: "type", Message: "Typ reakcji jest wymagany"})
+	reactionType, valid := model.NormalizeReaction(payload.Type)
+	if !valid {
+		return httpx.BadRequest("Błąd walidacji",
+			httpx.FieldDetail{Field: "type", Message: "Dozwolone reakcje: " + strings.Join(model.ReactionTypes(), ", ")})
 	}
 
 	ad, err := h.repo.ByID(r.Context(), httpx.PathParam(r, "id"))
 	if err != nil {
 		return marketplaceError(err)
 	}
-	if ad.Type != communityAdType {
-		return httpx.BadRequest("Reakcje są dostępne tylko przy ogłoszeniach grzecznościowych", httpx.FieldDetail{Field: "type", Message: "REACTIONS_DISABLED"})
-	}
 
 	if err := h.repo.React(r.Context(), principal.UserID, ad.ID, reactionType); err != nil {
 		return err
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	community, err := h.community.ForAd(r.Context(), ad.ID, principal.UserID)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, community.Reactions)
+	return nil
+}
+
+// Community returns the comment thread and the reaction tally of one offer.
+func (h *Handlers) Community(w http.ResponseWriter, r *http.Request) error {
+	ad, err := h.repo.ByID(r.Context(), httpx.PathParam(r, "id"))
+	if err != nil {
+		return marketplaceError(err)
+	}
+
+	userID := ""
+	if principal, ok := auth.PrincipalFrom(r.Context()); ok {
+		userID = principal.UserID
+	}
+	community, err := h.community.ForAd(r.Context(), ad.ID, userID)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, community)
 	return nil
 }
 

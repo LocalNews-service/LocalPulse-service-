@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/localpulse/service/internal/repo"
 )
 
 type category struct {
@@ -160,7 +161,23 @@ func Run(ctx context.Context, pool *pgxpool.Pool) error {
 	if err := seedPortal(ctx, pool); err != nil {
 		return err
 	}
+	if err := seedTopics(ctx, pool); err != nil {
+		return err
+	}
 	return seedSitePages(ctx, pool)
+}
+
+// seedTopics gives every locality its topic page and every account its public
+// author profile, so "Wiadomości Biłgoraj" and the byline under an article
+// lead somewhere from the first start.
+func seedTopics(ctx context.Context, pool *pgxpool.Pool) error {
+	if err := repo.NewTags(pool).EnsureFromLocality(ctx); err != nil {
+		return fmt.Errorf("tematy miejscowości: %w", err)
+	}
+	if err := repo.NewAuthor(pool).EnsureForAccounts(ctx); err != nil {
+		return fmt.Errorf("profile autorów: %w", err)
+	}
+	return nil
 }
 
 func seedCategories(ctx context.Context, pool *pgxpool.Pool) error {
