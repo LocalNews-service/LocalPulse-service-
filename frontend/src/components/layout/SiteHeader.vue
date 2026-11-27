@@ -75,7 +75,7 @@ function closeMenus(): void {
 </script>
 
 <template>
-  <header class="public-header sticky top-0 z-50 border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
+  <header class="public-header sticky top-0 z-[1100] border-b bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
     <div class="public-ticker overflow-hidden text-alert-foreground">
       <div class="container flex items-center gap-2 py-1 text-xs font-semibold">
         <span class="flex shrink-0 items-center gap-1">
@@ -126,7 +126,7 @@ function closeMenus(): void {
           </AppButton>
           <div
             v-if="moreOpen"
-            class="absolute right-0 z-50 mt-2 w-52 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
+            class="absolute right-0 z-[1200] mt-2 w-52 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
           >
             <RouterLink
               v-for="item in moreItems"

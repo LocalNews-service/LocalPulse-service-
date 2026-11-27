@@ -27,10 +27,12 @@ const props = withDefaults(
     minZoom?: number;
     clickable?: boolean;
     circle?: { lat: number; lng: number; radius: number } | null;
+    scrollWheelZoom?: boolean;
     class?: string;
   }>(),
   {
     zoom: 11,
+    scrollWheelZoom: true,
     markers: () => [],
     bounds: undefined,
     minZoom: 10,
@@ -124,7 +126,7 @@ onMounted(() => {
     center: props.center,
     zoom: props.zoom,
     minZoom: props.minZoom,
-    scrollWheelZoom: true,
+    scrollWheelZoom: props.scrollWheelZoom,
   });
 
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {

@@ -31,3 +31,17 @@ export function haversineDistance(
     Math.cos(toRad(from.lat)) * Math.cos(toRad(to.lat)) * Math.sin(dLng / 2) ** 2;
   return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+// Poland's frame: the map starts here and never wanders past the borders.
+export const POLAND_CENTER: [number, number] = [52.11, 19.4];
+export const POLAND_ZOOM = 6;
+
+export const POLAND_BOUNDS: [[number, number], [number, number]] = [
+  [48.94, 14.07],
+  [54.9, 24.16],
+];
+
+export function isInPoland(lat: number, lng: number): boolean {
+  const [[south, west], [north, east]] = POLAND_BOUNDS;
+  return lat >= south && lat <= north && lng >= west && lng <= east;
+}

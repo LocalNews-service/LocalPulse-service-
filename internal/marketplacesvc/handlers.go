@@ -940,3 +940,15 @@ func normalizeTags(tags []string) []string {
 	}
 	return normalized
 }
+
+// MapPoints feeds the national map: the active offers that have coordinates.
+func (h *Handlers) MapPoints(w http.ResponseWriter, r *http.Request) error {
+	limit, _ := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit")))
+
+	points, err := h.repo.MapPoints(r.Context(), limit)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, points)
+	return nil
+}

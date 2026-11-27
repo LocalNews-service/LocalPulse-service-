@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import PortalLeftNav from "@/components/portal/PortalLeftNav.vue";
+import PortalMegaMenu from "@/components/portal/PortalMegaMenu.vue";
 import PortalRightWidgets from "@/components/portal/PortalRightWidgets.vue";
 import { fetchPortalBlocks } from "@/api/portal.api";
 import type { PortalBlock } from "@/types";
@@ -12,7 +12,6 @@ useSeo({ title: pl.portal.pageTitle, description: pl.portal.pageDescription, typ
 
 const { data: blocks } = useQuery({ queryKey: ["portal-blocks"], queryFn: fetchPortalBlocks });
 
-const left = computed(() => (blocks.value ?? []).filter((block) => block.position === "left"));
 const right = computed(() => (blocks.value ?? []).filter((block) => block.position === "right"));
 const covers = computed(() => right.value.filter((block) => block.type === "magazine_cover"));
 const widgets = computed(() => right.value.filter((block) => block.type !== "magazine_cover"));
@@ -30,7 +29,7 @@ function coverImage(block: PortalBlock): string | null {
 
     <div class="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <div class="lg:col-span-3">
-        <PortalLeftNav :blocks="left" />
+        <PortalMegaMenu />
       </div>
 
       <div class="space-y-6 lg:col-span-6">

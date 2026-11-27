@@ -9,8 +9,9 @@ import CategoryFilter from "@/components/public/CategoryFilter.vue";
 import { sampleIncidents, formatTimeAgo, getCategoryLabel, getSeverityColor, getSeverityLabel } from "@/data/sample-incidents";
 import type { SampleIncident } from "@/data/sample-incidents";
 import { fetchCategories, fetchLocalities, fetchPosts } from "@/api/posts.api";
+import { fetchMarketplaceMapPoints } from "@/api/marketplace.api";
 import { toIncident } from "@/lib/incident";
-import { BILGORAJ_BOUNDS, BILGORAJ_CENTER, isInBilgorajCounty } from "@/lib/geo";
+import { POLAND_BOUNDS, POLAND_CENTER, POLAND_ZOOM, isInPoland } from "@/lib/geo";
 import { useSeo } from "@/composables/useSeo";
 import { cn } from "@/lib/utils";
 import pl from "@/i18n/pl";
@@ -27,10 +28,11 @@ const severity = ref("all");
 const visibility = ref("all");
 const locality = ref("all");
 const selectedId = ref<string | null>(null);
+const layer = ref<"all" | "events" | "ads">("all");
 
 useSeo({
-  title: "Mapa – Powiat Biłgorajski",
-  description: "Interaktywna mapa zdarzeń z Biłgoraja i powiatu biłgorajskiego.",
+  title: "Mapa zdarzeń i ogłoszeń – cała Polska",
+  description: "Interaktywna mapa zdarzeń i ogłoszeń z całej Polski: filtruj po kategorii, powadze i mieście.",
 });
 
 const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: fetchCategories, retry: false });
@@ -43,20 +45,32 @@ const postsQuery = useQuery({
   staleTime: 30_000,
 });
 
+const adsQuery = useQuery({
+  queryKey: ["map-ads"],
+  queryFn: fetchMarketplaceMapPoints,
+  retry: false,
+  staleTime: 120_000,
+});
+
+const adPoints = computed(() =>
+  (adsQuery.data.value ?? []).filter(
+    (point) => typeof point.lat === "number" && typeof point.lng === "number" && isInPoland(point.lat, point.lng),
+  ),
+);
+
 const sourceIncidents = computed<SampleIncident[]>(() => {
   const live = (postsQuery.data.value ?? [])
     .map(toIncident)
-    .filter((incident) => isInBilgorajCounty(incident.coordinates.lat, incident.coordinates.lng));
+    .filter((incident) => isInPoland(incident.coordinates.lat, incident.coordinates.lng));
 
   if (live.length > 0) return live;
 
-  return sampleIncidents.filter((incident) =>
-    isInBilgorajCounty(incident.coordinates.lat, incident.coordinates.lng),
-  );
+  return sampleIncidents.filter((incident) => isInPoland(incident.coordinates.lat, incident.coordinates.lng));
 });
 
-const filtered = computed(() =>
-  sourceIncidents.value.filter((incident) => {
+const filtered = computed(() => {
+  if (layer.value === "ads") return [];
+  return sourceIncidents.value.filter((incident) => {
     const categoryMatch =
       category.value === "all" ||
       incident.category === category.value ||
@@ -67,14 +81,16 @@ const filtered = computed(() =>
       (visibility.value === "live" && incident.isLive) ||
       (visibility.value === "breaking" && incident.isBreaking);
     return categoryMatch && severityMatch && visibilityMatch;
-  }),
-);
+  });
+});
 
 const selected = computed(() => filtered.value.find((incident) => incident.id === selectedId.value) ?? null);
 const isLiveData = computed(() => Boolean(postsQuery.data.value?.length));
 
-const markers = computed<MapMarker[]>(() =>
-  filtered.value.map((incident) => ({
+const AD_COLOR = "#0ea5e9";
+
+const markers = computed<MapMarker[]>(() => {
+  const events = filtered.value.map((incident) => ({
     id: incident.id,
     lat: incident.coordinates.lat,
     lng: incident.coordinates.lng,
@@ -82,8 +98,21 @@ const markers = computed<MapMarker[]>(() =>
     subtitle: incident.location,
     color: SEVERITY_COLORS[incident.severity] ?? "#eab308",
     pulse: incident.severity === "critical",
-  })),
-);
+  }));
+
+  if (layer.value === "events") return events;
+
+  const offers = adPoints.value.map((point) => ({
+    id: `ad-${point.id}`,
+    lat: point.lat as number,
+    lng: point.lng as number,
+    title: point.title,
+    subtitle: point.city,
+    color: AD_COLOR,
+  }));
+
+  return [...events, ...offers];
+});
 
 const categoryOptions = computed(() =>
   categories.value && categories.value.length > 0
@@ -107,9 +136,9 @@ watch(filtered, (list) => {
             <MapPin class="h-4 w-4" />
           </div>
           <div class="min-w-0">
-            <h1 class="truncate text-sm font-black md:text-base">Powiat Biłgorajski – mapa zdarzeń</h1>
+            <h1 class="truncate text-sm font-black md:text-base">Mapa zdarzeń i ogłoszeń – cała Polska</h1>
             <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-              <span>{{ filtered.length }} punktów na mapie</span>
+              <span>{{ markers.length }} punktów na mapie</span>
               <span>•</span>
               <span>{{ isLiveData ? "Dane z API" : "Tryb przykładowy, gdy API nie ma postów" }}</span>
               <Loader2 v-if="postsQuery.isFetching.value" class="h-3 w-3 animate-spin" />
@@ -147,11 +176,21 @@ watch(filtered, (list) => {
           </select>
 
           <select
+            v-model="layer"
+            class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm md:w-44"
+            aria-label="Warstwa mapy"
+          >
+            <option value="all">Zdarzenia i ogłoszenia</option>
+            <option value="events">Tylko zdarzenia</option>
+            <option value="ads">Tylko ogłoszenia</option>
+          </select>
+
+          <select
             v-model="locality"
             class="h-9 w-full rounded-md border border-input bg-background px-3 text-sm md:w-44"
             aria-label="Rejon"
           >
-            <option value="all">Cały powiat</option>
+            <option value="all">Cała Polska</option>
             <option v-for="item in localities ?? []" :key="item.slug" :value="item.slug">{{ item.label }}</option>
           </select>
 
@@ -171,11 +210,11 @@ watch(filtered, (list) => {
 
     <div class="relative min-h-0 flex-1">
       <LeafletMap
-        :center="BILGORAJ_CENTER"
-        :zoom="11"
+        :center="POLAND_CENTER"
+        :zoom="POLAND_ZOOM"
         :markers="markers"
-        :bounds="BILGORAJ_BOUNDS"
-        :min-zoom="10"
+        :bounds="POLAND_BOUNDS"
+        :min-zoom="5"
         class="h-full w-full"
         @marker-click="selectedId = $event"
       />

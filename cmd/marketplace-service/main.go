@@ -102,6 +102,7 @@ func main() {
 	mux.HandleFunc(http.MethodPost, "/marketplace/ads/:id/views", handlers.IncrementViews)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id/comments", handlers.Comments)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/facets", handlers.Facets)
+	mux.HandleFunc(http.MethodGet, "/marketplace/ads/map", handlers.MapPoints)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id/community", handlers.Community)
 	mux.HandleFunc(http.MethodGet, "/marketplace/reviews/seller/:id", handlers.SellerReviews)
 

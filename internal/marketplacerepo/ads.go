@@ -17,6 +17,7 @@ var ErrNotFound = errors.New("marketplace: rekord nie istnieje")
 const (
 	defaultCategoryName = "Społeczność"
 	defaultLimit        = 60
+	mapPointsLimit      = 500
 	maxImages           = 10
 )
 
@@ -624,4 +625,38 @@ func buildUser(id, name, email, role string, createdAt time.Time) *model.Marketp
 		ID: id, Name: name, Email: email, Role: clientRole(role),
 		CreatedAt: createdAt.UTC().Format(time.RFC3339),
 	}
+}
+
+// MapPoints returns the active offers that carry coordinates, so the national
+// map can draw them next to the events.
+func (r *Repo) MapPoints(ctx context.Context, limit int) ([]model.MarketplaceAd, error) {
+	if limit <= 0 || limit > mapPointsLimit {
+		limit = mapPointsLimit
+	}
+
+	rows, err := r.pool.Query(ctx, `
+		SELECT a.id, a.title, a.city, a.lat, a.lng, a.price, a.type::text, c.name
+		FROM "MarketplaceAd" a
+		JOIN "MarketplaceCategory" c ON c.id = a."categoryId"
+		WHERE a.status = 'ACTIVE' AND a.lat IS NOT NULL AND a.lng IS NOT NULL
+		ORDER BY a."isPromoted" DESC, a."createdAt" DESC
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	points := make([]model.MarketplaceAd, 0, limit)
+	for rows.Next() {
+		var point model.MarketplaceAd
+		var kind, category string
+		if err := rows.Scan(&point.ID, &point.Title, &point.City, &point.Lat, &point.Lng,
+			&point.Price, &kind, &category); err != nil {
+			return nil, err
+		}
+		point.Type = kind
+		point.Tags = []string{category}
+		points = append(points, point)
+	}
+	return points, rows.Err()
 }

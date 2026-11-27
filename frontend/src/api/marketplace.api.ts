@@ -373,3 +373,18 @@ export function deleteSavedSearch(token: string, id: string): Promise<{ ok: bool
     token,
   });
 }
+
+export interface MarketplaceMapPoint {
+  id: string;
+  title: string;
+  city: string;
+  lat: number | null;
+  lng: number | null;
+  price: number;
+  type: string;
+  tags: string[];
+}
+
+export function fetchMarketplaceMapPoints(): Promise<MarketplaceMapPoint[]> {
+  return request<MarketplaceMapPoint[]>("/ads/map");
+}
