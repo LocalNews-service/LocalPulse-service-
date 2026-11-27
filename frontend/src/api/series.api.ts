@@ -63,7 +63,10 @@ export function subscribeSeries(token: string, slug: string, email?: string): Pr
   );
 }
 
-export function unsubscribeSeries(token: string, slug: string): Promise<{ subscribed: boolean; subscribers: number }> {
+export function unsubscribeSeries(
+  token: string,
+  slug: string,
+): Promise<{ subscribed: boolean; subscribers: number }> {
   return request<{ subscribed: boolean; subscribers: number }>(
     `/series/${encodeURIComponent(slug)}/subscribe`,
     { method: "DELETE", token },
