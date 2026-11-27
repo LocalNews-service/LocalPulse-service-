@@ -18,14 +18,12 @@ import {
 import AppBadge from "@/components/ui/AppBadge.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import MarketplaceAdCard from "@/components/marketplace/MarketplaceAdCard.vue";
+import ContentCommunity from "@/components/public/ContentCommunity.vue";
 import ApproxLocationMap from "@/components/marketplace/ApproxLocationMap.vue";
 import { ApiError } from "@/api/client";
 import {
-  commentMarketplaceAd,
   fetchMarketplaceAd,
-  fetchMarketplaceComments,
   fetchSellerReviews,
-  reactMarketplaceAd,
   registerMarketplaceAdView,
   reportMarketplaceAd,
   sendMarketplaceMessage,
@@ -47,7 +45,6 @@ const favorites = useAdsFavorites();
 const adId = computed(() => String(route.params.id ?? ""));
 const activeImage = ref(0);
 const messageText = ref("");
-const commentText = ref("");
 const showReport = ref(false);
 const reportReason = ref("SPAM");
 const reportNote = ref("");
@@ -64,12 +61,6 @@ const similar = computed(() => adQuery.data.value?.similarAds ?? []);
 const images = computed(() => ad.value?.images ?? []);
 const isOwner = computed(() => Boolean(ad.value && auth.user?.id === ad.value.userId));
 const isCommunity = computed(() => ad.value?.type === "COMMUNITY");
-
-const commentsQuery = useQuery({
-  queryKey: computed(() => ["marketplace", "comments", adId.value]),
-  queryFn: () => fetchMarketplaceComments(adId.value),
-  enabled: computed(() => Boolean(adId.value)),
-});
 
 const reviewsQuery = useQuery({
   queryKey: computed(() => ["marketplace", "reviews", ad.value?.userId]),
@@ -144,27 +135,6 @@ const messageMutation = useMutation({
   onError: (error: Error) => toast.error(error.message),
 });
 
-const commentMutation = useMutation({
-  mutationFn: (text: string) => {
-    if (!auth.token) throw new Error("Zaloguj się, aby komentować.");
-    return commentMarketplaceAd(auth.token, adId.value, text);
-  },
-  onSuccess: () => {
-    commentText.value = "";
-    void commentsQuery.refetch();
-  },
-  onError: (error: Error) => toast.error(error.message),
-});
-
-const reactionMutation = useMutation({
-  mutationFn: () => {
-    if (!auth.token) throw new Error("Zaloguj się, aby zareagować.");
-    return reactMarketplaceAd(auth.token, adId.value);
-  },
-  onSuccess: () => void adQuery.refetch(),
-  onError: (error: Error) => toast.error(error.message),
-});
-
 const reportMutation = useMutation({
   mutationFn: () => {
     if (!auth.token) throw new Error("Zaloguj się, aby zgłosić ogłoszenie.");
@@ -193,12 +163,6 @@ function sendMessage(): void {
   const text = messageText.value.trim();
   if (!text) return;
   messageMutation.mutate(text);
-}
-
-function addComment(): void {
-  const text = commentText.value.trim();
-  if (!text) return;
-  commentMutation.mutate(text);
 }
 
 function formatDate(value: string): string {
@@ -301,47 +265,12 @@ function formatDate(value: string): string {
             <ApproxLocationMap :lat="ad.lat" :lng="ad.lng" :city="ad.city" />
           </section>
 
-          <section class="space-y-4 rounded-3xl border bg-card p-6 shadow-sm">
-            <div class="flex items-center justify-between">
-              <h2 class="text-lg font-black">Komentarze ({{ commentsQuery.data.value?.length ?? 0 }})</h2>
-              <AppButton size="sm" variant="ghost" :disabled="!auth.isAuthenticated" @click="reactionMutation.mutate()">
-                <Heart class="h-4 w-4" /> Polub ({{ ad._count.reactions }})
-              </AppButton>
-            </div>
-
-            <form v-if="auth.isAuthenticated" class="flex gap-2" @submit.prevent="addComment">
-              <input
-                v-model="commentText"
-                class="flex h-10 w-full rounded-xl border border-input bg-background px-3 text-sm"
-                placeholder="Napisz komentarz…"
-                data-testid="ad-comment-input"
-              />
-              <AppButton type="submit" :disabled="commentMutation.isPending.value">Dodaj</AppButton>
-            </form>
-            <p v-else class="text-sm text-muted-foreground">
-              <RouterLink :to="getLoginUrl({ mode: 'login', redirect: `/ads/${ad.id}` })" class="font-semibold text-primary">
-                Zaloguj się
-              </RouterLink>
-              , aby komentować.
-            </p>
-
-            <p v-if="!commentsQuery.data.value?.length" class="text-sm text-muted-foreground">
-              Brak komentarzy. Bądź pierwszy.
-            </p>
-            <ul v-else class="space-y-3">
-              <li
-                v-for="comment in commentsQuery.data.value"
-                :key="comment.id"
-                class="rounded-2xl bg-muted/60 p-3 text-sm"
-              >
-                <div class="mb-1 flex items-center justify-between text-xs font-semibold text-muted-foreground">
-                  <span>{{ comment.user?.name ?? "Użytkownik" }}</span>
-                  <span>{{ formatDate(comment.createdAt) }}</span>
-                </div>
-                {{ comment.content }}
-              </li>
-            </ul>
-          </section>
+          <ContentCommunity
+            target="ad"
+            :slug="adId"
+            :login-redirect="`/ads/${adId}`"
+            title="Komentarze"
+          />
         </div>
 
         <aside class="space-y-5">

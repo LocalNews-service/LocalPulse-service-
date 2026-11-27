@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { getEditorLoginUrl, getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
-import { applicationUrl, currentPagePath, isApplicationRoute } from "@/lib/routes";
 
 const UserLayout = () => import("@/components/cms/UserCmsLayout.vue");
 const EditorLayout = () => import("@/components/cms/EditorCmsLayout.vue");
@@ -17,6 +16,18 @@ const routes: RouteRecordRaw[] = [
       { path: "categories", name: "categories", component: () => import("@/views/public/CategoriesView.vue") },
       { path: "sekcje", name: "sections", component: () => import("@/views/public/PortalSectionsView.vue") },
       { path: "artykuly/:slug", name: "article", component: () => import("@/views/public/ArticleView.vue") },
+      { path: "autor/:slug", name: "author", component: () => import("@/views/public/AuthorView.vue") },
+      { path: "temat/:slug", name: "tag", component: () => import("@/views/public/TagView.vue") },
+      {
+        path: "newsletter/potwierdz",
+        name: "newsletter-confirm",
+        component: () => import("@/views/public/NewsletterConfirmView.vue"),
+      },
+      {
+        path: "newsletter/wypisz",
+        name: "newsletter-unsubscribe",
+        component: () => import("@/views/public/NewsletterConfirmView.vue"),
+      },
       { path: "szukaj", name: "search", component: () => import("@/views/public/SearchResultsView.vue") },
       { path: "mapa", name: "map", component: () => import("@/views/public/MapView.vue") },
       { path: "o-nas", name: "about", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "o-nas" } },
@@ -51,6 +62,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import("@/views/public/BusinessDirectoryView.vue"),
       },
       {
+        path: "katalog-firm/firmy",
+        name: "business-list",
+        component: () => import("@/views/public/BusinessListView.vue"),
+      },
+      {
+        path: "firma/:slug",
+        name: "business-detail",
+        component: () => import("@/views/public/BusinessDetailView.vue"),
+      },
+      {
         path: "katalog-firm/:action",
         name: "business",
         component: () => import("@/views/public/BusinessDirectoryView.vue"),
@@ -69,7 +90,7 @@ const routes: RouteRecordRaw[] = [
       {
         path: "ads/new",
         name: "ads-new",
-        component: () => import("@/views/marketplace/MarketplaceAdFormView.vue"),
+        component: () => import("@/views/marketplace/AdWizardView.vue"),
         meta: { requiresAuth: true },
       },
       {
@@ -201,17 +222,7 @@ export const router = createRouter({
  * Moves a page address to the URL the page should have: `/api/login` (an API
  * prefix a proxy left in the address) becomes `/login`.
  */
-function canonicalUrl(path: string, search: string): string | null {
-  const page = currentPagePath({ pathname: path } as Location);
-  if (page === path || !isApplicationRoute(page)) return null;
-  const query = Object.fromEntries(new URLSearchParams(search).entries());
-  return applicationUrl(page, query);
-}
-
 router.beforeEach(async (to) => {
-  const canonical = canonicalUrl(to.path, to.fullPath.split("?")[1] ?? "");
-  if (canonical) return canonical;
-
   const auth = useAuthStore();
   if (!auth.isAuthenticated && (!auth.isLoading || !auth.token)) {
     await auth.restore();

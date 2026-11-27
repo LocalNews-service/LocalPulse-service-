@@ -1,5 +1,7 @@
 import { request } from "./client";
 import type {
+  ContentCommunity,
+  ContentReactionSummary,
   MarketplaceAd,
   MarketplaceAdDetail,
   MarketplaceAdList,
@@ -194,16 +196,21 @@ export function toggleMarketplaceFavorite(
   );
 }
 
+/** Reactions and comments are shared with articles, so both use ContentReactionSummary. */
 export function reactMarketplaceAd(
   token: string,
   id: string,
   type = "LIKE",
-): Promise<{ ok: boolean }> {
-  return request<{ ok: boolean }>(`/ads/${encodeURIComponent(id)}/reactions`, {
+): Promise<ContentReactionSummary> {
+  return request<ContentReactionSummary>(`/ads/${encodeURIComponent(id)}/reactions`, {
     method: "POST",
     body: { type },
     token,
   });
+}
+
+export function fetchMarketplaceCommunity(id: string, token?: string | null): Promise<ContentCommunity> {
+  return request<ContentCommunity>(`/ads/${encodeURIComponent(id)}/community`, { token });
 }
 
 export function fetchMarketplaceComments(id: string): Promise<MarketplaceComment[]> {
@@ -303,6 +310,65 @@ export function unfollowMarketplaceUser(
   userId: string,
 ): Promise<{ following: boolean }> {
   return request<{ following: boolean }>(`/marketplace/follows/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+    token,
+  });
+}
+
+export interface AdFacet {
+  value: string;
+  label: string;
+  count: number;
+}
+
+export interface AdFacets {
+  cities: AdFacet[];
+  categories: AdFacet[];
+  types: AdFacet[];
+  conditions: AdFacet[];
+  total: number;
+}
+
+export interface SavedSearch {
+  id: string;
+  name: string;
+  query: string;
+  notify: boolean;
+  newCount: number;
+  lastSeenAt: string;
+  createdAt: string;
+  lastNotifiedAt?: string | null;
+}
+
+export function fetchMarketplaceFacets(filter: MarketplaceFilter): Promise<AdFacets> {
+  return request<AdFacets>("/marketplace/ads/facets", { query: { ...filter } });
+}
+
+export function fetchSavedSearches(token: string): Promise<SavedSearch[]> {
+  return request<SavedSearch[]>("/marketplace/saved-searches", { token });
+}
+
+export function createSavedSearch(
+  token: string,
+  payload: { name: string; query: string; notify: boolean },
+): Promise<SavedSearch> {
+  return request<SavedSearch>("/marketplace/saved-searches", { method: "POST", body: payload, token });
+}
+
+export function updateSavedSearch(
+  token: string,
+  id: string,
+  payload: { name?: string; notify?: boolean; seen?: boolean },
+): Promise<SavedSearch> {
+  return request<SavedSearch>(`/marketplace/saved-searches/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: payload,
+    token,
+  });
+}
+
+export function deleteSavedSearch(token: string, id: string): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/marketplace/saved-searches/${encodeURIComponent(id)}`, {
     method: "DELETE",
     token,
   });

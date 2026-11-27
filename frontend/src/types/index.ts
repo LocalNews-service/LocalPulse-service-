@@ -98,7 +98,60 @@ export interface Post {
   views: number;
   comments: number;
   timeline: TimelineEntry[];
-  author?: { name: string; initials: string };
+  author?: PostAuthor;
+  tags?: ContentTag[];
+}
+
+export interface PostAuthor {
+  id?: string;
+  slug?: string;
+  name: string;
+  initials: string;
+  bio?: string;
+  role?: string;
+  avatarUrl?: string;
+  postsCount?: number;
+  joinedAt?: string;
+}
+
+export interface ContentTag {
+  slug: string;
+  label: string;
+  postsCount?: number;
+  description?: string;
+}
+
+export interface ContentComment {
+  id: string;
+  content: string;
+  createdAt: string;
+  user: MarketplacePublicUser | null;
+}
+
+export interface ContentReactionSummary {
+  like: number;
+  love: number;
+  sad: number;
+  angry: number;
+  total: number;
+  mine?: string;
+  enabled: boolean;
+}
+
+export interface ContentCommunity {
+  reactions: ContentReactionSummary;
+  comments: ContentComment[];
+  count: number;
+}
+
+export interface ContentAuthorPage {
+  author: PostAuthor;
+  posts: Post[];
+}
+
+export interface ContentTagPage {
+  tag: ContentTag;
+  posts: Post[];
 }
 
 export interface Submission {

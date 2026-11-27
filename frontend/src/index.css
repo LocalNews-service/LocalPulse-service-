@@ -182,42 +182,76 @@
   background: linear-gradient(90deg, hsl(0 76% 48%) 0%, hsl(0 84% 58%) 100%);
 }
 
+/* Tryb ciemny — ta sama paleta granat + czerwień, tylko ciemna.
+   Reguły są pod klasą, bo .public-site i .cms-panel mają wyższą specyficzność
+   niż samo .dark i nadpisałyby kolory trybu ciemnego. */
 .dark {
-  --background: 220 20% 6%;
-  --foreground: 0 0% 95%;
-  --card: 220 18% 10%;
-  --card-foreground: 0 0% 95%;
-  --popover: 220 18% 10%;
-  --popover-foreground: 0 0% 95%;
-  --primary: 0 0% 95%;
-  --primary-foreground: 220 20% 6%;
-  --secondary: 220 14% 16%;
-  --secondary-foreground: 0 0% 95%;
-  --muted: 220 14% 16%;
-  --muted-foreground: 220 10% 55%;
-  --accent: 220 14% 16%;
-  --accent-foreground: 0 0% 95%;
-  --destructive: 0 62% 30%;
-  --destructive-foreground: 0 0% 95%;
-  --alert: 0 84% 55%;
+  --background: 222 38% 7%;
+  --foreground: 220 25% 94%;
+  --card: 222 32% 11%;
+  --card-foreground: 220 25% 94%;
+  --popover: 222 32% 11%;
+  --popover-foreground: 220 25% 94%;
+  --primary: 219 60% 62%;
+  --primary-foreground: 222 45% 9%;
+  --secondary: 222 24% 17%;
+  --secondary-foreground: 220 25% 92%;
+  --muted: 222 22% 16%;
+  --muted-foreground: 220 14% 66%;
+  --accent: 0 45% 20%;
+  --accent-foreground: 0 85% 82%;
+  --destructive: 0 68% 48%;
+  --destructive-foreground: 0 0% 100%;
+  --alert: 0 76% 52%;
   --alert-foreground: 0 0% 100%;
-  --urgent: 25 95% 53%;
-  --urgent-foreground: 0 0% 100%;
-  --success: 142 71% 45%;
-  --success-foreground: 0 0% 100%;
-  --live: 0 84% 55%;
+  --urgent: 25 90% 56%;
+  --urgent-foreground: 222 45% 9%;
+  --success: 158 60% 42%;
+  --success-foreground: 222 45% 9%;
+  --live: 0 76% 52%;
   --live-foreground: 0 0% 100%;
-  --border: 220 14% 18%;
-  --input: 220 14% 18%;
-  --ring: 0 84% 55%;
-  --sidebar-background: 220 20% 6%;
-  --sidebar-foreground: 0 0% 95%;
-  --sidebar-primary: 0 0% 95%;
-  --sidebar-primary-foreground: 220 20% 6%;
-  --sidebar-accent: 220 14% 16%;
-  --sidebar-accent-foreground: 0 0% 95%;
-  --sidebar-border: 220 14% 18%;
-  --sidebar-ring: 217.2 91.2% 59.8%;
+  --border: 222 20% 20%;
+  --input: 222 20% 22%;
+  --ring: 219 70% 62%;
+}
+
+.dark.public-site,
+.dark .public-site,
+.dark.cms-panel,
+.dark .cms-panel {
+  --background: 222 38% 7%;
+  --foreground: 220 25% 94%;
+  --card: 222 32% 11%;
+  --card-foreground: 220 25% 94%;
+  --popover: 222 32% 11%;
+  --popover-foreground: 220 25% 94%;
+  --primary: 219 60% 62%;
+  --primary-foreground: 222 45% 9%;
+  --secondary: 222 24% 17%;
+  --secondary-foreground: 220 25% 92%;
+  --muted: 222 22% 16%;
+  --muted-foreground: 220 14% 66%;
+  --accent: 0 45% 20%;
+  --accent-foreground: 0 85% 82%;
+  --destructive: 0 68% 48%;
+  --destructive-foreground: 0 0% 100%;
+  --alert: 0 76% 52%;
+  --alert-foreground: 0 0% 100%;
+  --urgent: 25 90% 56%;
+  --urgent-foreground: 222 45% 9%;
+  --success: 158 60% 42%;
+  --success-foreground: 222 45% 9%;
+  --live: 0 76% 52%;
+  --live-foreground: 0 0% 100%;
+  --border: 222 20% 20%;
+  --input: 222 20% 22%;
+  --ring: 219 70% 62%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    transition: background-color 0.2s ease;
+  }
 }
 
 @layer base {

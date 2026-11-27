@@ -13,6 +13,20 @@
     <meta name="ICBM" content="52.237049, 21.017532" />
     <link rel="canonical" href="https://panoramakraju.pl/" />
     <link rel="alternate" hreflang="pl-PL" href="https://panoramakraju.pl/" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("pk-theme");
+          var preference = stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+          var dark = preference === "dark" ||
+            (preference === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.classList.toggle("dark", dark);
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+          if (dark) document.querySelector('meta[name="theme-color"]').setAttribute("content", "#0b1220");
+        } catch (error) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
