@@ -12,6 +12,7 @@ export const APPLICATION_ROUTES = [
   "/login",
   "/register",
   "/red",
+  "/szukaj",
   "/ads",
   "/ads/new",
   "/messages",
