@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/localpulse/service/internal/app"
 	"github.com/localpulse/service/internal/authsvc"
@@ -44,6 +45,10 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/pages/:slug", handlers.SitePage)
 	mux.HandleFunc(http.MethodPost, "/chatbot", chatbot.Chat)
 
+	// The browser proxy calls every address under /api; the read-only content
+	// routes are mounted there as well.
+	mountAPIAliases(mux)
+
 	editor := httpx.NewMux()
 	editor.HandleFunc(http.MethodGet, "/portal/blocks", handlers.EditorPortalBlocks)
 	editor.HandleFunc(http.MethodPost, "/portal/blocks", handlers.CreateBlock)
@@ -68,4 +73,27 @@ func main() {
 	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("content-service: %v", err)
 	}
+}
+
+// publicAliases are the content addresses the frontend calls without a session.
+var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages", "/chatbot"}
+
+// mountAPIAliases mounts the public content addresses under /api, where the
+// browser proxy sends them. The session header still reaches the handlers, so
+// /portal and /pages answer differently for a redaktor.
+func mountAPIAliases(mux *httpx.Mux) {
+	for _, alias := range publicAliases {
+		handler := apiAlias(alias, mux)
+		for _, pattern := range []string{httpx.APIPrefix + alias, httpx.APIPrefix + alias + "/*"} {
+			mux.Handle(httpx.MethodAny, pattern, handler)
+		}
+	}
+}
+
+func apiAlias(alias string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rewritten := *r
+		rewritten.URL.Path = alias + strings.TrimPrefix(httpx.PublicPath(r), alias)
+		next.ServeHTTP(w, &rewritten)
+	})
 }

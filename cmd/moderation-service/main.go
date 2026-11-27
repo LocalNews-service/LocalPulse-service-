@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/localpulse/service/internal/app"
 	"github.com/localpulse/service/internal/authsvc"
@@ -84,6 +85,10 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/businesses", handlers.PublicBusinesses)
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
 
+	// The browser proxy calls every address under /api, so the same routes are
+	// mounted a second time there; the session still reaches the handlers.
+	mountAPIAliases(mux)
+
 	userHandler := authsvc.RequireTrustedAuth(user)
 	mux.Handle(httpx.MethodAny, "/submissions", userHandler)
 	mux.Handle(httpx.MethodAny, "/submissions/*", userHandler)
@@ -99,4 +104,28 @@ func main() {
 	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("moderation-service: %v", err)
 	}
+}
+
+// publicAliases are the moderation addresses the frontend calls without
+// authentication (or with a session the handler itself checks).
+var publicAliases = []string{"/classifieds", "/businesses"}
+
+// mountAPIAliases mounts the public moderation addresses under /api, where the
+// browser proxy sends them. The session token still reaches the handlers, so
+// the writes (/businesses POST, /classifieds POST) keep their authentication.
+func mountAPIAliases(mux *httpx.Mux) {
+	for _, alias := range publicAliases {
+		handler := apiAlias(alias, mux)
+		for _, pattern := range []string{httpx.APIPrefix + alias, httpx.APIPrefix + alias + "/*"} {
+			mux.Handle(httpx.MethodAny, pattern, handler)
+		}
+	}
+}
+
+func apiAlias(alias string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rewritten := *r
+		rewritten.URL.Path = alias + strings.TrimPrefix(httpx.PublicPath(r), alias)
+		next.ServeHTTP(w, &rewritten)
+	})
 }

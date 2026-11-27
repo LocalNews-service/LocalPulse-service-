@@ -17,6 +17,7 @@ import (
 var (
 	marketplaceEditorPrefixes = []string{"/editor/marketplace", "/editor/reports"}
 
+	// marketplaceAliases are the short public addresses the frontend calls.
 	marketplaceAliases = map[string]string{
 		"/ads":       "/marketplace/ads",
 		"/favorites": "/marketplace/favorites",
@@ -93,17 +94,28 @@ func main() {
 	mux.Handle(httpx.MethodAny, "/marketplace/reports", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/follows/*", userHandler)
 
-	for alias, target := range marketplaceAliases {
-		handler := newAliasHandler(alias, target, mux)
-		mux.Handle(httpx.MethodAny, alias, handler)
-		mux.Handle(httpx.MethodAny, alias+"/*", handler)
-	}
+	// The gateway rewrites /ads to /marketplace/ads and /messages to
+	// /marketplace/messages; the browser proxy calls /api/ads, so the same
+	// addresses are accepted here as well.
+	mountAliases(mux, "", mux)
+	mountAliases(mux, httpx.APIPrefix, mux)
 
 	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
 	trusted := authsvc.TrustedPrincipal(sessions)(mux)
 
 	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("marketplace-service: %v", err)
+	}
+}
+
+// mountAliases maps every public alias of the marketplace under prefix:
+// /ads, /favorites and /messages are the addresses the frontend uses.
+func mountAliases(mux *httpx.Mux, prefix string, next http.Handler) {
+	for alias, target := range marketplaceAliases {
+		handler := newAliasHandler(alias, target, next)
+		for _, pattern := range []string{prefix + alias, prefix + alias + "/*"} {
+			mux.Handle(httpx.MethodAny, pattern, handler)
+		}
 	}
 }
 
