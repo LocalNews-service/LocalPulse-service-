@@ -21,6 +21,7 @@ export function isSafeRedirect(path: string): boolean {
   return true;
 }
 
+/** Where a signed in user lands: the page they were stopped at, else the panel. */
 export function getPostLoginPath(role: "user" | "editor", redirectParam?: string | null): string {
   if (redirectParam && isSafeRedirect(redirectParam)) {
     return redirectParam;
