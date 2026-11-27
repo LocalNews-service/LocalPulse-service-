@@ -6,6 +6,7 @@ import AppButton from "@/components/ui/AppButton.vue";
 import SearchDialog from "@/components/public/SearchDialog.vue";
 import UserMenu from "@/components/layout/UserMenu.vue";
 import NotificationBell from "@/components/layout/NotificationBell.vue";
+import ThemeToggle from "@/components/layout/ThemeToggle.vue";
 import { useAuthStore } from "@/stores/auth";
 import pl from "@/i18n/pl";
 import BrandMark from "@/components/brand/BrandMark.vue";
@@ -109,6 +110,8 @@ function closeMenus(): void {
           <Search class="h-4 w-4" />
         </AppButton>
 
+        <ThemeToggle class="hidden sm:inline-flex" />
+
         <template v-if="auth.isAuthenticated">
           <NotificationBell />
           <UserMenu />
@@ -166,6 +169,8 @@ function closeMenus(): void {
         >
           {{ item.label }}
         </AppButton>
+
+        <ThemeToggle variant="full" class="mt-1" />
 
         <div v-if="!auth.isAuthenticated" class="mt-2 border-t pt-2">
           <AppButton to="/login" block variant="ghost" class="justify-start" @click="closeMenus">

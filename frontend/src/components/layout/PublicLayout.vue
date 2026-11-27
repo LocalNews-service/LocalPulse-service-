@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import SiteHeader from "@/components/layout/SiteHeader.vue";
 import SiteFooter from "@/components/layout/SiteFooter.vue";
 import SectionRail from "@/components/public/SectionRail.vue";
+import MobileBottomNav from "@/components/layout/MobileBottomNav.vue";
 
 const route = useRoute();
 const showChrome = computed(() => !route.meta.bare);
@@ -46,6 +47,7 @@ onBeforeUnmount(() => {
     <main id="tresc" tabindex="-1" class="flex-1 outline-none">
       <RouterView />
     </main>
-    <SiteFooter v-if="showChrome" />
+    <SiteFooter v-if="showChrome" class="pb-16 md:pb-0" />
+    <MobileBottomNav v-if="showChrome" />
   </div>
 </template>

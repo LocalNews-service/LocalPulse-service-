@@ -7,7 +7,7 @@ import pl from "@/i18n/pl";
 </script>
 
 <template>
-  <div class="cms-panel min-h-screen bg-background">
+  <div class="cms-panel min-h-screen">
     <div class="mx-auto flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
       <CmsSidebar :modules="userModules" base-path="/user" :brand="{ title: 'Panorama', subtitle: 'Kraju', icon: PlusCircle }" />
       <main class="flex-1 px-4 py-8 md:px-10">

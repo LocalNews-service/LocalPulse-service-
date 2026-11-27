@@ -25,7 +25,7 @@ const badges = computed(() => ({
 </script>
 
 <template>
-  <div class="cms-panel min-h-screen bg-background">
+  <div class="cms-panel min-h-screen">
     <div class="mx-auto flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
       <CmsSidebar
         :modules="editorModules"
