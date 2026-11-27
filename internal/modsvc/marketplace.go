@@ -189,13 +189,29 @@ func (h *Handlers) MyBusinesses(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// PublicBusinesses lists the published directory. promoted=1 narrows it to the
+// featured cards the home page shows.
 func (h *Handlers) PublicBusinesses(w http.ResponseWriter, r *http.Request) error {
 	items, err := h.moderation.Businesses(r.Context(), "", true, 0)
 	if err != nil {
 		return err
 	}
+	if strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("promoted")), "1") {
+		items = featuredBusinesses(items)
+	}
 	httpx.WriteJSON(w, http.StatusOK, items)
 	return nil
+}
+
+// featuredBusinesses keeps the promoted cards of a published list.
+func featuredBusinesses(items []model.BusinessListing) []model.BusinessListing {
+	promoted := make([]model.BusinessListing, 0, len(items))
+	for _, item := range items {
+		if item.IsPromoted {
+			promoted = append(promoted, item)
+		}
+	}
+	return promoted
 }
 
 func (h *Handlers) EditorBusinesses(w http.ResponseWriter, r *http.Request) error {

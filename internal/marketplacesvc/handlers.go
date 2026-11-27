@@ -2,6 +2,7 @@ package marketplacesvc
 
 import (
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -58,7 +59,7 @@ func (h *Handlers) Ads(w http.ResponseWriter, r *http.Request) error {
 		Condition:   upperQuery(query.Get("condition")),
 		Search:      strings.TrimSpace(query.Get("q")),
 		SortBy:      query.Get("sort"),
-		HasImage:    httpx.QueryFlag(r, "hasImage"),
+		HasImage:    parseBoolQuery(query, "hasImage"),
 		MinPrice:    floatQuery(query.Get("minPrice")),
 		MaxPrice:    floatQuery(query.Get("maxPrice")),
 		UserLat:     floatQuery(query.Get("lat")),
@@ -109,14 +110,14 @@ func (h *Handlers) PublicAds(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	filters := marketplacerepo.Filters{
-		Status:      "ACTIVE",
+		Status:      publicStatus(query.Get("status")),
 		Type:        upperQuery(query.Get("type")),
-		CategoryID:  query.Get("categoryId"),
+		CategoryID:  categoryQuery(query),
 		City:        query.Get("city"),
 		Condition:   upperQuery(query.Get("condition")),
 		Search:      strings.TrimSpace(query.Get("q")),
 		SortBy:      query.Get("sort"),
-		HasImage:    httpx.QueryFlag(r, "hasImage"),
+		HasImage:    parseBoolQuery(query, "hasImage"),
 		MinPrice:    floatQuery(query.Get("minPrice")),
 		MaxPrice:    floatQuery(query.Get("maxPrice")),
 		UserLat:     floatQuery(query.Get("lat")),
@@ -798,6 +799,38 @@ func marketplaceError(err error) error {
 		return httpx.NotFound("Ogłoszenie nie znalezione")
 	}
 	return err
+}
+
+// publicStatus keeps the public listing to published offers: an unknown or
+// hidden status falls back to ACTIVE instead of leaking drafts.
+func publicStatus(raw string) string {
+	switch upperQuery(raw) {
+	case "RESERVED":
+		return "RESERVED"
+	case "SOLD":
+		return "SOLD"
+	default:
+		return "ACTIVE"
+	}
+}
+
+// categoryQuery accepts both the category id and the filter name the frontend
+// sends under `category`.
+func categoryQuery(query url.Values) string {
+	if id := strings.TrimSpace(query.Get("categoryId")); id != "" {
+		return id
+	}
+	return strings.TrimSpace(query.Get("category"))
+}
+
+// parseBoolQuery reads a flag sent as 1/0, true/false or on/off.
+func parseBoolQuery(query url.Values, key string) bool {
+	switch strings.ToLower(strings.TrimSpace(query.Get(key))) {
+	case "1", "true", "on", "yes":
+		return true
+	default:
+		return false
+	}
 }
 
 func pages(total, limit int) int {

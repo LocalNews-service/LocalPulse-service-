@@ -25,6 +25,7 @@ type Config struct {
 	OpenRouterMdl  string
 	ReadTimeout    time.Duration
 	WriteTimeout   time.Duration
+	StaticDir      string
 	Seed           bool
 }
 
@@ -54,6 +55,7 @@ func Load(serviceName string) (Config, error) {
 		OpenRouterMdl:  env("OPENROUTER_MODEL", defaultOpenRouter),
 		ReadTimeout:    envDuration("HTTP_READ_TIMEOUT", defaultReadTimeout),
 		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", defaultWriteTimeout),
+		StaticDir:      env("STATIC_DIR", ""),
 		Seed:           envBool("SEED_DATA", false),
 	}
 

@@ -18,10 +18,11 @@ type Mux struct {
 }
 
 type compiledRoute struct {
-	method   string
-	segments []string
-	tail     bool
-	handler  http.Handler
+	method      string
+	segments    []string
+	tail        bool
+	handler     http.Handler
+	specificity int
 }
 
 func NewMux() *Mux {
@@ -31,12 +32,28 @@ func NewMux() *Mux {
 func (m *Mux) Handle(method, pattern string, handler http.Handler) {
 	trimmed := strings.TrimSuffix(pattern, "*")
 	route := compiledRoute{
-		method:   strings.ToUpper(method),
-		segments: splitPath(trimmed),
-		tail:     strings.HasSuffix(pattern, "*"),
-		handler:  handler,
+		method:      strings.ToUpper(method),
+		segments:    splitPath(trimmed),
+		tail:        strings.HasSuffix(pattern, "*"),
+		handler:     handler,
 	}
+	route.specificity = patternSpecificity(trimmed, route.tail)
 	m.routes = append(m.routes, route)
+}
+
+func patternSpecificity(pattern string, tail bool) int {
+	score := 0
+	for _, segment := range splitPath(pattern) {
+		if isParam(segment) {
+			score++
+			continue
+		}
+		score += 2
+	}
+	if !tail {
+		score += 100
+	}
+	return score
 }
 
 func (m *Mux) HandleFunc(method, pattern string, fn HandlerFunc) {
@@ -44,28 +61,9 @@ func (m *Mux) HandleFunc(method, pattern string, fn HandlerFunc) {
 }
 
 func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	requestSegments := splitPath(r.URL.Path)
+	requestSegments := splitPath(PublicPath(r))
 
-	for _, route := range m.routes {
-		if route.method != r.Method && route.method != MethodAny {
-			continue
-		}
-		params, ok := matchRoute(route, requestSegments)
-		if !ok {
-			continue
-		}
-		route.handler.ServeHTTP(w, r.WithContext(WithParams(r.Context(), params)))
-		return
-	}
-
-	for _, route := range m.routes {
-		if route.method != MethodAny {
-			continue
-		}
-		params, ok := matchRoute(route, requestSegments)
-		if !ok {
-			continue
-		}
+	if route, params, ok := m.lookup(r.Method, requestSegments); ok {
 		route.handler.ServeHTTP(w, r.WithContext(WithParams(r.Context(), params)))
 		return
 	}
@@ -75,6 +73,37 @@ func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteError(w, NotFound("Nie znaleziono zasobu"))
+}
+
+// lookup returns the most specific route for a method: an exact method wins
+// over MethodAny, a literal segment over a parameter and a whole path over a
+// tail pattern, whatever order the routes were registered in.
+func (m *Mux) lookup(method string, request []string) (compiledRoute, map[string]string, bool) {
+	var (
+		best      compiledRoute
+		bestParam map[string]string
+		found     bool
+	)
+
+	for _, route := range m.routes {
+		if route.method != method && route.method != MethodAny {
+			continue
+		}
+		params, ok := matchRoute(route, request)
+		if !ok {
+			continue
+		}
+		score := route.specificity
+		if route.method == method {
+			score += 1000
+		}
+		if found && score <= best.specificity {
+			continue
+		}
+		best, bestParam, found = route, params, true
+		best.specificity = score
+	}
+	return best, bestParam, found
 }
 
 func (m *Mux) hasPath(requestSegments []string) bool {

@@ -173,7 +173,13 @@ func (r *Repo) List(ctx context.Context, filters Filters) ([]model.MarketplaceAd
 		add(`a.type = $%d::"MarketplaceAdType"`, filters.Type)
 	}
 	if filters.CategoryID != "" {
-		add(`a."categoryId" = $%d`, filters.CategoryID)
+		args = append(args, filters.CategoryID)
+		idIndex := len(args)
+		args = append(args, strings.ToLower(strings.TrimSpace(filters.CategoryID)))
+		nameIndex := len(args)
+		conditions = append(conditions, fmt.Sprintf(
+			`(a."categoryId" = $%d OR c.name = $%d OR lower(c.name) = $%d)`,
+			idIndex, idIndex, nameIndex))
 	}
 	if filters.City != "" {
 		add(`a.city ILIKE '%%' || $%d || '%%'`, filters.City)
@@ -216,7 +222,8 @@ func (r *Repo) List(ctx context.Context, filters Filters) ([]model.MarketplaceAd
 	}
 
 	var total int
-	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM "MarketplaceAd" a`+where, args...).Scan(&total); err != nil {
+	if err := r.pool.QueryRow(ctx, `SELECT count(*) FROM "MarketplaceAd" a
+		JOIN "MarketplaceCategory" c ON c.id = a."categoryId"`+where, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 

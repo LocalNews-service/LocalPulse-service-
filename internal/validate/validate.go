@@ -66,6 +66,10 @@ func (e *Errors) OneOf(field, value string, allowed []string, message string) {
 	}
 }
 
+// PasswordRule is the password policy a client shows before submitting, so the
+// form and the server cannot disagree about what a valid password is.
+const PasswordRule = "min. 12 znaków, wielka i mała litera, cyfra i znak specjalny"
+
 func (e *Errors) PasswordStrength(field, value string) {
 	if len(value) < 12 {
 		e.Add(field, "Hasło musi mieć minimum 12 znaków")

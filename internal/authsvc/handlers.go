@@ -52,6 +52,7 @@ type authResponse struct {
 	User    model.ClientUser `json:"user"`
 }
 
+
 func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) error {
 	var payload registerRequest
 	if err := httpx.DecodeJSON(r, &payload); err != nil {
@@ -147,15 +148,18 @@ func (h *Handlers) Me(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// Logout always succeeds for the browser: the session cookie is cleared even
+// when the token had already expired, so a stale tab cannot keep a dead session.
 func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) error {
-	principal, ok := auth.PrincipalFrom(r.Context())
-	if !ok || principal.Token == "" {
-		return httpx.Unauthorized("Wymagane logowanie")
+	principal, _ := auth.PrincipalFrom(r.Context())
+	h.cookies.Clear(w)
+	if principal.Token == "" {
+		httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+		return nil
 	}
 	if err := h.service.Logout(r.Context(), principal.Token); err != nil {
 		return err
 	}
-	h.cookies.Clear(w)
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	return nil
 }
