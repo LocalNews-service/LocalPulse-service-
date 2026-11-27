@@ -21,6 +21,10 @@ export function fetchPost(slug: string): Promise<Post> {
   return request<Post>(`/posts/${encodeURIComponent(slug)}`);
 }
 
+export function fetchRelated(slug: string): Promise<Post[]> {
+  return request<Post[]>(`/posts/${slug}/related`);
+}
+
 export function fetchTrending(): Promise<Post[]> {
   return request<Post[]>("/incidents/trending");
 }

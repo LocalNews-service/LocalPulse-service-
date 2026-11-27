@@ -18,6 +18,7 @@ export interface SampleIncident {
   views: number;
   comments: number;
   timeline?: { time: string; description: string }[];
+  author?: { name: string; initials: string };
 }
 
 const now = Date.now();
