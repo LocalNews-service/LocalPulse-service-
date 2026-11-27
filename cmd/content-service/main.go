@@ -44,7 +44,7 @@ func main() {
 	handlers := contentsvc.NewHandlers(repo.NewContent(pool.Pool), repo.NewPortal(pool.Pool),
 		repo.NewAuthor(pool.Pool), repo.NewTags(pool.Pool), repo.NewCommunity(pool.Pool))
 	chatbot := chatbotsvc.NewHandlers(repo.NewSubmissions(pool.Pool))
-	feeds := feedsvc.NewHandlers(repo.NewFeed(pool.Pool), cfg)
+	feeds := feedsvc.NewHandlers(repo.NewFeed(pool.Pool), repo.NewSeries(pool.Pool), cfg)
 	directory := directorysvc.NewHandlers(repo.NewDirectory(pool.Pool))
 	consents := consentsvc.NewHandlers(repo.NewConsents(pool.Pool))
 	mailer := newsletter.New(cfg)
@@ -84,6 +84,7 @@ func main() {
 	mux.HandleFunc(http.MethodPost, "/consent", consents.Save)
 	mux.HandleFunc(http.MethodGet, "/consent/history", consents.History)
 	mux.HandleFunc(http.MethodGet, "/series", media.Series)
+	mux.HandleFunc(http.MethodGet, "/series/:slug/feed.xml", feeds.SeriesRSS)
 	mux.HandleFunc(http.MethodPost, "/series/:slug/subscribe", media.Subscribe)
 	mux.HandleFunc(http.MethodDelete, "/series/:slug/subscribe", media.Unsubscribe)
 	mux.HandleFunc(http.MethodGet, "/series/:slug", media.SeriesDetail)
