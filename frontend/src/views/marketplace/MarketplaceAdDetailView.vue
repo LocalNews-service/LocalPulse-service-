@@ -33,6 +33,7 @@ import {
 import { useAdsFavorites } from "@/composables/useAdsFavorites";
 import { useSeo } from "@/composables/useSeo";
 import { adStatusLabel, adTypeLabel, conditionLabel, formatAdPrice } from "@/lib/ads";
+import { BRAND } from "@/lib/brand";
 import { getLoginUrl } from "@/lib/auth-redirects";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toast";
@@ -77,9 +78,35 @@ const reviewsQuery = useQuery({
 });
 
 useSeo({
-  title: "Ogłoszenie",
-  description: "Szczegóły ogłoszenia lokalnego w LocalPulse.",
-  url: `/ads/${adId.value}`,
+  title: computed(() => ad.value?.title ?? "Ogłoszenie"),
+  description: computed(() => {
+    const item = ad.value;
+    if (!item) return "Ogłoszenie w Panorama Kraju — sprzedam, kupię, oddam.";
+    const place = item.city ? ` — ${item.city}` : "";
+    return `${item.title}${place}. ${item.description}`.slice(0, 300);
+  }),
+  image: computed(() => ad.value?.images?.[0]?.url ?? undefined),
+  url: computed(() => `/ads/${adId.value}`),
+  type: "product",
+  jsonLd: computed(() => {
+    const item = ad.value;
+    if (!item) return { "@type": "WebPage", name: "Ogłoszenie" };
+    return {
+      "@type": "Product",
+      name: item.title,
+      description: item.description,
+      image: item.images?.map((photo) => photo.url) ?? [],
+      category: item.category?.name ?? undefined,
+      offers: {
+        "@type": "Offer",
+        price: item.price,
+        priceCurrency: "PLN",
+        availability: item.status === "ACTIVE" ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
+        areaServed: item.city ?? "Polska",
+        url: `${BRAND.domain}/ads/${item.id}`,
+      },
+    };
+  }),
 });
 
 watch(
@@ -97,7 +124,7 @@ const contactHref = computed(() => {
   if (!auth.isAuthenticated) {
     return getLoginUrl({ mode: "login", redirect: `/ads/${adId.value}` });
   }
-  return `/messages?user=${ad.value.userId}&ad=${ad.value.id}`;
+  return `/messages/${encodeURIComponent(ad.value.userId)}?ad=${encodeURIComponent(ad.value.id)}`;
 });
 
 const messageMutation = useMutation({
@@ -112,7 +139,7 @@ const messageMutation = useMutation({
   onSuccess: () => {
     messageText.value = "";
     toast.success("Wiadomość wysłana");
-    void router.push(`/messages?user=${ad.value?.userId}`);
+    void router.push(`/messages/${encodeURIComponent(ad.value?.userId ?? "")}`);
   },
   onError: (error: Error) => toast.error(error.message),
 });

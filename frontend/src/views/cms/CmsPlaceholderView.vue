@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import AppButton from "@/components/ui/AppButton.vue";
 import { useAuthStore } from "@/stores/auth";
 import pl from "@/i18n/pl";
+import BrandMark from "@/components/brand/BrandMark.vue";
 
 const route = useRoute();
 const auth = useAuthStore();
@@ -17,7 +18,7 @@ const panelLabel = computed(() => (isEditorArea.value ? pl.cms.editorPanelLabel 
     <header class="border-b bg-white">
       <div class="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
         <RouterLink to="/" class="text-lg font-black tracking-tight">
-          {{ pl.branding.logoPrefix }}<span class="text-primary">{{ pl.branding.logoSuffix }}</span>
+          <BrandMark size="sm" />
         </RouterLink>
         <div class="flex items-center gap-3 text-sm">
           <span class="text-muted-foreground">{{ auth.user?.email }}</span>

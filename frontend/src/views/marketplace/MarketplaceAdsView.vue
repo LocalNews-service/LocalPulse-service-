@@ -6,6 +6,7 @@ import { Grid3X3, ListFilter, Map, Plus, Search } from "lucide-vue-next";
 import AppBadge from "@/components/ui/AppBadge.vue";
 import AppButton from "@/components/ui/AppButton.vue";
 import MarketplaceAdCard from "@/components/marketplace/MarketplaceAdCard.vue";
+import BrandMark from "@/components/brand/BrandMark.vue";
 import MarketplaceAdFilters, { type AdsFilterValue } from "@/components/marketplace/MarketplaceAdFilters.vue";
 import MarketplaceAdMap from "@/components/marketplace/MarketplaceAdMap.vue";
 import { fetchMarketplaceAds, fetchMarketplaceCategories } from "@/api/marketplace.api";
@@ -13,6 +14,7 @@ import type { MarketplaceFilter } from "@/api/marketplace.api";
 import { useAdsFavorites } from "@/composables/useAdsFavorites";
 import { useSeo } from "@/composables/useSeo";
 import { AD_PAGE_SIZE } from "@/lib/ads";
+import { BRAND, CITY_LANDING } from "@/lib/brand";
 import { getLoginUrl } from "@/lib/auth-redirects";
 import { useAuthStore } from "@/stores/auth";
 
@@ -22,9 +24,18 @@ const auth = useAuthStore();
 const favorites = useAdsFavorites();
 
 useSeo({
-  title: "Ogłoszenia lokalne",
-  description: "Portal ogłoszeń lokalnych: sprzedam, kupię i społeczność.",
+  title: "Ogłoszenia z całej Polski",
+  description:
+    "Ogłoszenia z całej Polski: sprzedam, kupię, oddam i społeczność. Filtruj po mieście, kategorii i cenie, przeglądaj na mapie.",
   url: "/ads",
+  type: "website",
+  jsonLd: {
+    "@type": "CollectionPage",
+    name: "Ogłoszenia z całej Polski",
+    description: "Ogłoszenia lokalne z całej Polski: sprzedam, kupię, oddam.",
+    url: `${BRAND.domain}/ads`,
+    inLanguage: "pl-PL",
+  },
 });
 
 const TYPES = [
@@ -121,18 +132,21 @@ function goToPage(next: number): void {
 function openAd(id: string): void {
   void router.push(`/ads/${id}`);
 }
+
+
 </script>
 
 <template>
   <div class="container py-8">
-    <section class="mb-8 overflow-hidden rounded-[2rem] border bg-gradient-to-br from-slate-950 via-primary to-slate-900 p-6 text-primary-foreground shadow-xl md:p-10">
-      <div class="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+    <section class="brand-banner mb-8 overflow-hidden rounded-[2rem] border border-white/10 p-6 shadow-xl md:p-10">
+      <div class="grid gap-6 lg:grid-cols-[auto_1fr_auto] lg:items-center">
+        <BrandMark size="lg" tone="light" class="hidden md:block" />
         <div>
-          <AppBadge class="mb-3 bg-white/15 text-white hover:bg-white/20">Ogłoszenia lokalne</AppBadge>
-          <h1 class="text-3xl font-black tracking-tight md:text-5xl">Giełda, zlecenia i społeczność</h1>
-          <p class="mt-3 max-w-2xl text-sm text-white/75 md:text-base">
-            Sprzedam, kupię i ogłoszenia grzecznościowe: zdjęcia, lokalizacja, obserwowane oferty,
-            rezerwacje, wiadomości i opinie o sprzedających.
+          <AppBadge class="mb-3 bg-white/15 text-white hover:bg-white/20">Ogłoszenia w całej Polsce</AppBadge>
+          <h1 class="brand-banner-title text-3xl font-black tracking-tight md:text-5xl">Ogłoszenia z całej Polski</h1>
+          <p class="brand-banner-text mt-3 max-w-2xl text-sm md:text-base">
+            Sprzedam, kupię i ogłoszenia grzecznościowe z każdego miasta: zdjęcia, lokalizacja,
+            obserwowane oferty, rezerwacje, wiadomości i opinie o sprzedających.
           </p>
         </div>
         <AppButton :to="newAdHref" size="lg" class="rounded-2xl bg-white text-slate-950 hover:bg-white/90">
@@ -231,4 +245,31 @@ function openAd(id: string): void {
       </section>
     </div>
   </div>
+
+    <section class="mt-12 rounded-3xl border bg-card p-6 shadow-sm">
+      <h2 class="mb-1 text-lg font-black tracking-tight">Ogłoszenia według miast</h2>
+      <p class="mb-4 text-sm text-muted-foreground">
+        Wybierz miasto i zobacz ogłoszenia, firmy oraz wydarzenia z Twojej okolicy.
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <RouterLink
+          v-for="city in CITY_LANDING"
+          :key="city"
+          :to="{ path: '/ads', query: { city } }"
+          class="rounded-full border px-3 py-1.5 text-sm font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+        >
+          {{ city }}
+        </RouterLink>
+      </div>
+      <p class="mt-4 text-xs text-muted-foreground">
+        Serwis ogólnopolski — każdą miejscowość możesz też wpisać w filtry.
+        <RouterLink :to="{ path: '/ads', query: { city: 'Warszawa' } }" class="font-semibold text-primary">
+          Ogłoszenia Warszawa
+        </RouterLink>
+        ·
+        <RouterLink :to="{ path: '/ads', query: { city: 'Kraków' } }" class="font-semibold text-primary">
+          Ogłoszenia Kraków
+        </RouterLink>
+      </p>
+    </section>
 </template>

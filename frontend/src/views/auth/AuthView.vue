@@ -6,7 +6,8 @@ import AppButton from "@/components/ui/AppButton.vue";
 import AppInput from "@/components/ui/AppInput.vue";
 import { ApiError } from "@/api/client";
 import { useSeo } from "@/composables/useSeo";
-import { getLoginUrl, getPostLoginPath, isSafeRedirect } from "@/lib/auth-redirects";
+import { getPostLoginPath, isSafeRedirect } from "@/lib/auth-redirects";
+import { applicationUrl } from "@/lib/routes";
 import { useAuthStore } from "@/stores/auth";
 import { useToastStore } from "@/stores/toast";
 
@@ -15,7 +16,11 @@ const router = useRouter();
 const auth = useAuthStore();
 const toast = useToastStore();
 
-const isRegister = computed(() => route.query.mode === "register");
+// /login and /register are the two addresses; ?mode=register keeps the older
+// links working.
+const isRegister = computed(
+  () => route.path === "/register" || route.query.mode === "register",
+);
 const isEditor = computed(
   () => route.query.editor === "1" || route.path === "/red" || route.path.startsWith("/editor"),
 );
@@ -53,27 +58,48 @@ const subtitle = computed(() => {
     : "Zaloguj się, aby dodawać ogłoszenia i zarządzać swoimi ofertami.";
 });
 
+// Both forms live at their own address (/login and /register) and keep the
+// editor flag and the return page, so switching never loses them.
 const switchHref = computed(() =>
-  isRegister.value
-    ? getLoginUrl({ mode: "login", editor: isEditor.value, redirect: redirect.value })
-    : getLoginUrl({ mode: "register", editor: isEditor.value, redirect: redirect.value }),
+  applicationUrl(isRegister.value ? "/login" : "/register", queryFor()),
 );
+
+function queryFor(): Record<string, string> {
+  const next: Record<string, string> = {};
+  if (isEditor.value) next.editor = "1";
+  if (redirect.value) next.redirect = redirect.value;
+  return next;
+}
 
 const switchLabel = computed(() => (isRegister.value ? "Mam już konto" : "Nie mam konta — rejestracja"));
 
 function validate(): boolean {
   const next: Record<string, string> = {};
-  if (isRegister.value && form.value.name.trim().length < 3) {
-    next.name = "Podaj imię i nazwisko (min. 3 znaki).";
+  if (isRegister.value && form.value.name.trim().length < 2) {
+    next.name = "Podaj imię (min. 2 znaki).";
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.value.email)) next.email = "Podaj poprawny adres e-mail.";
-  if (form.value.password.length < 8) next.password = "Hasło musi mieć minimum 8 znaków.";
+  const passwordIssue = passwordProblem(form.value.password, isRegister.value);
+  if (passwordIssue) next.password = passwordIssue;
   if (isRegister.value && form.value.password !== form.value.confirmPassword) {
     next.confirmPassword = "Hasła nie są identyczne.";
   }
   if (isRegister.value && !form.value.acceptTerms) next.acceptTerms = "Zaakceptuj regulamin i politykę prywatności.";
   errors.value = next;
   return Object.keys(next).length === 0;
+}
+
+// The server requires 12 characters with upper case, lower case, a digit and a
+// special character on registration; login only checks the length.
+function passwordProblem(password: string, strong: boolean): string | null {
+  if (password.length < 8) return "Hasło musi mieć minimum 8 znaków.";
+  if (!strong) return null;
+  if (password.length < 12) return "Hasło musi mieć minimum 12 znaków.";
+  if (!/[A-Z]/.test(password)) return "Hasło musi zawierać wielką literę.";
+  if (!/[a-z]/.test(password)) return "Hasło musi zawierać małą literę.";
+  if (!/[0-9]/.test(password)) return "Hasło musi zawierać cyfrę.";
+  if (!/[^A-Za-z0-9]/.test(password)) return "Hasło musi zawierać znak specjalny.";
+  return null;
 }
 
 async function onLogin(): Promise<void> {

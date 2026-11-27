@@ -23,9 +23,13 @@ useSeo({
   url: "/messages",
 });
 
+// A thread is addressed as /messages/{userId}; the older ?user= form is still
+// accepted so links sent before the change keep working.
 const activeUserId = computed(() => {
-  const value = route.query.user;
-  return typeof value === "string" ? value : "";
+  const fromPath = route.params.userId;
+  if (typeof fromPath === "string") return fromPath;
+  const fromQuery = route.query.user;
+  return typeof fromQuery === "string" ? fromQuery : "";
 });
 
 const draft = ref("");
@@ -63,14 +67,14 @@ const sendMutation = useMutation({
 });
 
 watch(
-  () => route.query.user,
+  () => activeUserId.value,
   (value) => {
     if (!value) draft.value = "";
   },
 );
 
 function open(userId: string): void {
-  void router.replace({ path: "/messages", query: { user: userId } });
+  void router.replace(`/messages/${encodeURIComponent(userId)}`);
 }
 
 function send(): void {
