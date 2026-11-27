@@ -12,6 +12,7 @@ import (
 	"github.com/localpulse/service/internal/contentsvc"
 	"github.com/localpulse/service/internal/httpx"
 	"github.com/localpulse/service/internal/repo"
+	"github.com/localpulse/service/internal/searchsvc"
 )
 
 var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages"}
@@ -30,6 +31,7 @@ func main() {
 
 	handlers := contentsvc.NewHandlers(repo.NewContent(pool.Pool), repo.NewPortal(pool.Pool))
 	chatbot := chatbotsvc.NewHandlers(repo.NewSubmissions(pool.Pool))
+	search := searchsvc.NewHandlers(repo.NewSearch(pool.Pool))
 
 	mux := httpx.NewMux()
 	mux.HandleFunc(http.MethodGet, "/categories", handlers.Categories)
@@ -44,6 +46,8 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/portal/notification-config", handlers.NotificationConfig)
 	mux.HandleFunc(http.MethodGet, "/pages/:slug", handlers.SitePage)
 	mux.HandleFunc(http.MethodPost, "/chatbot", chatbot.Chat)
+	mux.HandleFunc(http.MethodGet, "/search", search.Search)
+	mux.HandleFunc(http.MethodGet, "/search/suggest", search.Suggest)
 
 	// The browser proxy calls every address under /api; the read-only content
 	// routes are mounted there as well.
@@ -76,7 +80,7 @@ func main() {
 }
 
 // publicAliases are the content addresses the frontend calls without a session.
-var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages", "/chatbot"}
+var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages", "/chatbot", "/search"}
 
 // mountAPIAliases mounts the public content addresses under /api, where the
 // browser proxy sends them. The session header still reaches the handlers, so
