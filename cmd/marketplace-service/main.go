@@ -6,9 +6,11 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/localpulse/service/internal/analyticssvc"
 	"github.com/localpulse/service/internal/app"
 	"github.com/localpulse/service/internal/authsvc"
 	"github.com/localpulse/service/internal/config"
+	"github.com/localpulse/service/internal/expsvc"
 	"github.com/localpulse/service/internal/httpx"
 	"github.com/localpulse/service/internal/marketplacerepo"
 	"github.com/localpulse/service/internal/marketplacesvc"
@@ -16,7 +18,8 @@ import (
 )
 
 var (
-	marketplaceEditorPrefixes = []string{"/editor/marketplace", "/editor/reports"}
+	marketplaceEditorPrefixes = []string{"/editor/marketplace", "/editor/reports",
+		"/editor/analytics", "/editor/experiments"}
 
 	// marketplaceAliases are the short public addresses the frontend calls.
 	marketplaceAliases = map[string]string{
@@ -38,6 +41,8 @@ func main() {
 	}
 	defer pool.Close()
 
+	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool))
+	experiments := expsvc.NewHandlers(repo.NewExperiments(pool.Pool))
 	ads := marketplacerepo.New(pool.Pool)
 	handlers := marketplacesvc.NewHandlers(ads, repo.NewNotifier(pool.Pool), repo.NewWorkflow(pool.Pool),
 		repo.NewCommunity(pool.Pool), repo.NewSavedSearches(pool.Pool))
@@ -77,6 +82,8 @@ func main() {
 	editor.HandleFunc(http.MethodPost, "/marketplace/categories", handlers.CreateCategory)
 	editor.HandleFunc(http.MethodGet, "/reports", handlers.Reports)
 	editor.HandleFunc(http.MethodPatch, "/reports/:id", handlers.UpdateReport)
+	editor.HandleFunc(http.MethodGet, "/analytics/vitals", analytics.Summary)
+	editor.HandleFunc(http.MethodGet, "/experiments/:key/results", experiments.Results)
 
 	mux := httpx.NewMux()
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))

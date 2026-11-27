@@ -9,18 +9,25 @@ import (
 	"github.com/localpulse/service/internal/authsvc"
 	"github.com/localpulse/service/internal/chatbotsvc"
 	"github.com/localpulse/service/internal/config"
+	"github.com/localpulse/service/internal/analyticssvc"
 	"github.com/localpulse/service/internal/consentsvc"
 	"github.com/localpulse/service/internal/contentsvc"
 	"github.com/localpulse/service/internal/directorysvc"
+	"github.com/localpulse/service/internal/expsvc"
 	"github.com/localpulse/service/internal/feedsvc"
 	"github.com/localpulse/service/internal/httpx"
+	"github.com/localpulse/service/internal/mediasvc"
 	"github.com/localpulse/service/internal/newsletter"
 	"github.com/localpulse/service/internal/newslettersvc"
+	"github.com/localpulse/service/internal/personalizationsvc"
+	"github.com/localpulse/service/internal/push"
+	"github.com/localpulse/service/internal/pushsvc"
 	"github.com/localpulse/service/internal/repo"
 	"github.com/localpulse/service/internal/searchsvc"
 )
 
-var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/posts", "/editor/newsletter"}
+var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/posts",
+	"/editor/newsletter", "/editor/push"}
 
 func main() {
 	cfg, err := config.Load("content-service")
@@ -43,6 +50,12 @@ func main() {
 	mailer := newsletter.New(cfg)
 	newsletters := newslettersvc.NewHandlers(repo.NewNewsletter(pool.Pool), mailer, cfg.NewsletterRatePerHour)
 	search := searchsvc.NewHandlers(repo.NewSearch(pool.Pool))
+	media := mediasvc.NewHandlers(repo.NewSeries(pool.Pool), repo.NewSubscriptions(pool.Pool))
+	personalization := personalizationsvc.NewHandlers(repo.NewPreferences(pool.Pool))
+	pushSender := push.New(cfg)
+	pushes := pushsvc.NewHandlers(repo.NewPush(pool.Pool), pushSender)
+	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool))
+	experiments := expsvc.NewHandlers(repo.NewExperiments(pool.Pool))
 
 	mux := httpx.NewMux()
 	mux.HandleFunc(http.MethodGet, "/categories", handlers.Categories)
@@ -70,6 +83,18 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/businesses/:slug", directory.Business)
 	mux.HandleFunc(http.MethodPost, "/consent", consents.Save)
 	mux.HandleFunc(http.MethodGet, "/consent/history", consents.History)
+	mux.HandleFunc(http.MethodGet, "/series", media.Series)
+	mux.HandleFunc(http.MethodPost, "/series/:slug/subscribe", media.Subscribe)
+	mux.HandleFunc(http.MethodDelete, "/series/:slug/subscribe", media.Unsubscribe)
+	mux.HandleFunc(http.MethodGet, "/series/:slug", media.SeriesDetail)
+	mux.HandleFunc(http.MethodPost, "/personalization/track", personalization.Track)
+	mux.HandleFunc(http.MethodGet, "/personalization/feed", personalization.Feed)
+	mux.HandleFunc(http.MethodDelete, "/personalization", personalization.Reset)
+	mux.HandleFunc(http.MethodPost, "/push/subscribe", pushes.Subscribe)
+	mux.HandleFunc(http.MethodPost, "/push/unsubscribe", pushes.Unsubscribe)
+	mux.HandleFunc(http.MethodPost, "/analytics/vitals", analytics.Collect)
+	mux.HandleFunc(http.MethodPost, "/experiments/track", experiments.Track)
+	mux.HandleFunc(http.MethodGet, "/experiments/:key", experiments.Assign)
 	mux.HandleFunc(http.MethodPost, "/newsletter/subscribe", newsletters.Subscribe)
 	mux.HandleFunc(http.MethodGet, "/newsletter/confirm", newsletters.Confirm)
 	mux.HandleFunc(http.MethodGet, "/newsletter/unsubscribe", newsletters.Unsubscribe)
@@ -101,6 +126,13 @@ func main() {
 	editor.HandleFunc(http.MethodPut, "/authors/me", handlers.UpsertAuthorProfile)
 	editor.HandleFunc(http.MethodPut, "/posts/:slug/tags", handlers.AttachTags)
 
+	editor.HandleFunc(http.MethodPost, "/series/:slug/notify", func(w http.ResponseWriter, r *http.Request) error {
+		return media.NotifyReaders(w, r, mailer)
+	})
+	editor.HandleFunc(http.MethodPost, "/push/nearby", pushes.NotifyNearby)
+	editor.HandleFunc(http.MethodGet, "/analytics/vitals", analytics.Summary)
+	editor.HandleFunc(http.MethodGet, "/experiments/:key/results", experiments.Results)
+
 	editor.HandleFunc(http.MethodGet, "/newsletter", newsletters.List)
 	editor.HandleFunc(http.MethodDelete, "/newsletter/:id", newsletters.Remove)
 
@@ -121,7 +153,8 @@ func main() {
 
 // publicAliases are the content addresses the frontend calls without a session.
 var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages",
-	"/chatbot", "/search", "/authors", "/tags", "/businesses", "/consent", "/newsletter"}
+	"/chatbot", "/search", "/authors", "/tags", "/businesses", "/consent", "/newsletter",
+	"/series", "/personalization", "/push", "/analytics", "/experiments"}
 
 // mountAPIAliases mounts the public content addresses under /api, where the
 // browser proxy sends them. The session header still reaches the handlers, so
