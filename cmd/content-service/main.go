@@ -39,6 +39,7 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/localities/:slug", handlers.Locality)
 	mux.HandleFunc(http.MethodGet, "/posts", handlers.Posts)
 	mux.HandleFunc(http.MethodGet, "/posts/:slug", handlers.Post)
+	mux.HandleFunc(http.MethodGet, "/posts/:slug/related", handlers.Related)
 	mux.HandleFunc(http.MethodGet, "/incidents", handlers.Posts)
 	mux.HandleFunc(http.MethodGet, "/incidents/trending", handlers.Trending)
 	mux.HandleFunc(http.MethodGet, "/incidents/search", handlers.Search)

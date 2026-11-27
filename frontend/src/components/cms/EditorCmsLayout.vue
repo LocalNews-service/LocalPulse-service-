@@ -25,12 +25,12 @@ const badges = computed(() => ({
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50">
+  <div class="cms-panel min-h-screen bg-background">
     <div class="mx-auto flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
       <CmsSidebar
         :modules="editorModules"
         base-path="/editor"
-        :brand="{ title: 'Biłgorajska', subtitle: 'Redakcja', icon: FileText }"
+        :brand="{ title: 'Panorama', subtitle: 'Kraju', icon: FileText }"
         :badges="badges"
         logout-redirect="/login?editor=1"
       />

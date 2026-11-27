@@ -75,12 +75,91 @@
   --ring: 222 76% 30%;
 }
 
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 200;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .public-site .public-header {
   border-bottom-color: hsl(222 76% 26% / 0.12);
 }
 
 .public-site .public-ticker {
   background: linear-gradient(90deg, hsl(222 76% 22%) 0%, hsl(0 76% 45%) 100%);
+}
+
+/* Panel użytkownika i redakcji — ta sama paleta co strona publiczna (granat + czerwień). */
+.cms-panel {
+  --background: 220 40% 98%;
+  --foreground: 222 45% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 45% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 45% 12%;
+  --primary: 222 76% 26%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 45% 94%;
+  --secondary-foreground: 222 70% 26%;
+  --muted: 220 30% 94%;
+  --muted-foreground: 220 12% 44%;
+  --accent: 0 70% 96%;
+  --accent-foreground: 0 72% 42%;
+  --destructive: 0 72% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --alert: 0 76% 45%;
+  --alert-foreground: 0 0% 100%;
+  --urgent: 0 76% 50%;
+  --urgent-foreground: 0 0% 100%;
+  --success: 160 70% 34%;
+  --success-foreground: 0 0% 100%;
+  --border: 220 22% 89%;
+  --input: 220 22% 89%;
+  --ring: 222 76% 30%;
+}
+
+.cms-sidebar-logo {
+  background: linear-gradient(135deg, hsl(222 78% 18%) 0%, hsl(222 76% 30%) 100%);
+  color: #ffffff;
+}
+
+.cms-sidebar-suffix {
+  color: hsl(0 76% 45%);
+}
+
+.cms-nav-active {
+  background: linear-gradient(135deg, hsl(222 78% 20%) 0%, hsl(222 76% 30%) 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px hsl(222 76% 26% / 0.22);
+}
+
+.cms-nav-active svg {
+  color: #ffffff;
+}
+
+.cms-panel .brand-banner {
+  border-radius: 1rem;
 }
 
 /* Banery: jedna paleta granat → czerwień, wspólna dla całego serwisu. */

@@ -49,7 +49,7 @@ async function handleSend(): Promise<void> {
   <button
     v-if="!isOpen"
     type="button"
-    class="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-white shadow-2xl hover:bg-primary/90"
+    class="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-2xl hover:bg-primary/90"
     aria-label="Otwórz asystenta AI"
     data-testid="chatbot-open"
     @click="isOpen = true"
@@ -65,21 +65,21 @@ async function handleSend(): Promise<void> {
       )
     "
   >
-    <div class="flex items-center justify-between border-b bg-slate-50/50 p-5">
+    <div class="flex items-center justify-between border-b bg-muted/50/50 p-5">
       <div class="flex items-center gap-3">
         <div class="shrink-0 rounded-xl bg-primary p-2">
-          <Bot class="h-5 w-5 text-white" />
+          <Bot class="h-5 w-5 text-primary-foreground" />
         </div>
         <div>
           <p class="text-sm font-black">Asystent AI</p>
           <p class="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
-            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> Online
+            <span class="h-1.5 w-1.5 animate-pulse rounded-full bg-success" /> Online
           </p>
         </div>
       </div>
       <button
         type="button"
-        class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-slate-100"
+        class="flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent"
         aria-label="Zamknij asystenta"
         @click="isOpen = false"
       >
@@ -97,7 +97,7 @@ async function handleSend(): Promise<void> {
           :class="
             cn(
               'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed',
-              message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-slate-100 text-slate-800',
+              message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
             )
           "
         >
@@ -105,7 +105,7 @@ async function handleSend(): Promise<void> {
         </div>
       </div>
       <div v-if="isLoading" class="flex justify-start">
-        <div class="flex items-center gap-2 rounded-2xl bg-slate-100 px-4 py-2.5 text-sm text-slate-500">
+        <div class="flex items-center gap-2 rounded-2xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
           <Loader2 class="h-4 w-4 animate-spin" /> Pisze…
         </div>
       </div>

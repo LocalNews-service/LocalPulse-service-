@@ -31,14 +31,14 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <aside class="flex w-full shrink-0 flex-col border-r border-border bg-white lg:w-72">
+  <aside class="cms-sidebar flex w-full shrink-0 flex-col border-r border-border bg-card lg:w-72">
     <div class="p-6">
       <RouterLink :to="props.basePath" class="flex items-center gap-3">
-        <div class="rounded-xl bg-primary p-2">
-          <component :is="props.brand.icon" class="h-6 w-6 text-primary-foreground" />
-        </div>
-        <span class="text-xl font-bold tracking-tight text-primary">
-          {{ props.brand.title }}<span v-if="props.brand.subtitle" class="text-foreground">{{ props.brand.subtitle }}</span>
+        <span class="cms-sidebar-logo grid h-11 w-11 place-items-center rounded-xl">
+          <component :is="props.brand.icon" class="h-6 w-6" />
+        </span>
+        <span class="text-xl font-black tracking-tight">
+          {{ props.brand.title }}<span class="cms-sidebar-suffix">{{ props.brand.subtitle }}</span>
         </span>
       </RouterLink>
     </div>
@@ -55,8 +55,8 @@ async function handleLogout(): Promise<void> {
           class="mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors"
           :class="
             isModuleActive(props.basePath, module, route.path)
-              ? 'bg-primary text-primary-foreground'
-              : 'text-slate-700 hover:bg-slate-100'
+              ? 'cms-nav-active'
+              : 'text-foreground/80 hover:bg-accent'
           "
         >
           <component :is="module.icon" class="h-5 w-5 shrink-0" />
@@ -78,7 +78,7 @@ async function handleLogout(): Promise<void> {
       </div>
       <button
         type="button"
-        class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-destructive transition-colors hover:bg-red-50"
+        class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
         data-testid="cms-logout"
         @click="handleLogout"
       >

@@ -7,9 +7,9 @@ import pl from "@/i18n/pl";
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50">
+  <div class="cms-panel min-h-screen bg-background">
     <div class="mx-auto flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
-      <CmsSidebar :modules="userModules" base-path="/user" :brand="{ title: 'Biłgorajska', subtitle: 'Panel', icon: PlusCircle }" />
+      <CmsSidebar :modules="userModules" base-path="/user" :brand="{ title: 'Panorama', subtitle: 'Kraju', icon: PlusCircle }" />
       <main class="flex-1 px-4 py-8 md:px-10">
         <p class="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">{{ pl.cms.panelLabel }}</p>
         <RouterView />

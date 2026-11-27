@@ -49,6 +49,7 @@ const secondary = computed(() => props.incidents.slice(1, 3));
         <RouterLink v-for="item in secondary" :key="item.id" :to="`/artykuly/${item.slug}`" class="group flex-1">
           <div class="relative h-full min-h-[180px] overflow-hidden rounded-xl">
             <img
+              v-if="item.imageUrl"
               :src="item.imageUrl"
               :alt="item.title"
               class="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"

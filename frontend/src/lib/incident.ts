@@ -19,5 +19,6 @@ export function toIncident(post: Post): SampleIncident {
     views: post.views,
     comments: post.comments,
     timeline: post.timeline,
+    author: post.author,
   };
 }

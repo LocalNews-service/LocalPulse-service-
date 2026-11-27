@@ -35,7 +35,7 @@ async function handleSelect(coords: { lat: number; lng: number }): Promise<void>
 </script>
 
 <template>
-  <div :class="cn('relative h-32 overflow-hidden rounded-[2rem] border-2 border-slate-100 shadow-inner md:h-44', props.class)">
+  <div :class="cn('relative h-32 overflow-hidden rounded-[2rem] border-2 border-border shadow-inner md:h-44', props.class)">
     <LeafletMap
       :center="center"
       :zoom="zoom"
@@ -48,9 +48,9 @@ async function handleSelect(coords: { lat: number; lng: number }): Promise<void>
     />
     <div
       v-if="!props.modelValue"
-      class="pointer-events-none absolute inset-0 z-[400] flex flex-col items-center justify-center bg-slate-900/25"
+      class="pointer-events-none absolute inset-0 z-[400] flex flex-col items-center justify-center bg-foreground/25"
     >
-      <p class="text-[10px] font-black uppercase tracking-widest text-white drop-shadow">
+      <p class="text-[10px] font-black uppercase tracking-widest text-primary-foreground drop-shadow">
         Kliknij mapę, aby ustawić pinezkę
       </p>
     </div>

@@ -98,6 +98,7 @@ export interface Post {
   views: number;
   comments: number;
   timeline: TimelineEntry[];
+  author?: { name: string; initials: string };
 }
 
 export interface Submission {
