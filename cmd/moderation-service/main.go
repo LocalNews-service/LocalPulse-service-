@@ -44,6 +44,7 @@ func main() {
 		repo.NewNotifier(pool.Pool),
 		repo.NewNotifications(pool.Pool),
 		repo.NewWorkflow(pool.Pool),
+		repo.NewAggregator(pool.Pool),
 	)
 
 	user := httpx.NewMux()

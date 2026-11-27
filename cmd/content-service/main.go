@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
 
+	"github.com/localpulse/service/internal/aggregator"
+	"github.com/localpulse/service/internal/aggregatorsvc"
 	"github.com/localpulse/service/internal/app"
 	"github.com/localpulse/service/internal/authsvc"
 	"github.com/localpulse/service/internal/chatbotsvc"
@@ -17,6 +20,7 @@ import (
 	"github.com/localpulse/service/internal/feedsvc"
 	"github.com/localpulse/service/internal/httpx"
 	"github.com/localpulse/service/internal/mediasvc"
+	"github.com/localpulse/service/internal/model"
 	"github.com/localpulse/service/internal/newsletter"
 	"github.com/localpulse/service/internal/newslettersvc"
 	"github.com/localpulse/service/internal/personalizationsvc"
@@ -27,7 +31,7 @@ import (
 )
 
 var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/posts",
-	"/editor/newsletter", "/editor/push"}
+	"/editor/newsletter", "/editor/push", "/editor/aggregator"}
 
 func main() {
 	cfg, err := config.Load("content-service")
@@ -48,7 +52,7 @@ func main() {
 	directory := directorysvc.NewHandlers(repo.NewDirectory(pool.Pool))
 	consents := consentsvc.NewHandlers(repo.NewConsents(pool.Pool))
 	mailer := newsletter.New(cfg)
-	newsletters := newslettersvc.NewHandlers(repo.NewNewsletter(pool.Pool), mailer, cfg.NewsletterRatePerHour)
+	newsletters := newslettersvc.NewHandlers(repo.NewNewsletter(pool.Pool), mailer, cfg, cfg.NewsletterRatePerHour)
 	search := searchsvc.NewHandlers(repo.NewSearch(pool.Pool))
 	media := mediasvc.NewHandlers(repo.NewSeries(pool.Pool), repo.NewSubscriptions(pool.Pool))
 	personalization := personalizationsvc.NewHandlers(repo.NewPreferences(pool.Pool))
@@ -57,11 +61,24 @@ func main() {
 	analytics := analyticssvc.NewHandlers(repo.NewVitals(pool.Pool), repo.NewJsErrors(pool.Pool))
 	experiments := expsvc.NewHandlers(repo.NewExperiments(pool.Pool))
 
+	aggregatorStore := repo.NewAggregator(pool.Pool)
+	aggregatorSettings := aggregator.Settings{
+		Enabled:           cfg.AggregatorEnabled,
+		AutoPublish:       cfg.AggregatorAutoPublish,
+		AutoPublishTrust:  trustList(cfg.AggregatorAutoTrust),
+		AuthorID:          cfg.AggregatorAuthorID,
+		DefaultCategoryID: cfg.AggregatorDefaultCategory,
+		DefaultLocality:   cfg.AggregatorDefaultLocality,
+	}
+	aggregatorService := aggregator.NewService(aggregatorStore, repo.NewPosts(pool.Pool), repo.NewContent(pool.Pool), aggregatorSettings)
+	aggregatorHandlers := aggregatorsvc.NewHandlers(aggregatorStore, aggregatorService)
+
 	mux := httpx.NewMux()
 	mux.HandleFunc(http.MethodGet, "/categories", handlers.Categories)
 	mux.HandleFunc(http.MethodGet, "/localities", handlers.Localities)
 	mux.HandleFunc(http.MethodGet, "/localities/:slug", handlers.Locality)
 	mux.HandleFunc(http.MethodGet, "/posts", handlers.Posts)
+	mux.HandleFunc(http.MethodGet, "/posts/map", handlers.MapPosts)
 	mux.HandleFunc(http.MethodGet, "/posts/:slug", handlers.Post)
 	mux.HandleFunc(http.MethodGet, "/posts/:slug/related", handlers.Related)
 	mux.HandleFunc(http.MethodGet, "/posts/:slug/community", handlers.PostCommunity)
@@ -137,6 +154,20 @@ func main() {
 	editor.HandleFunc(http.MethodGet, "/analytics/errors", analytics.ErrorRate)
 	editor.HandleFunc(http.MethodGet, "/experiments/:key/results", experiments.Results)
 
+	editor.HandleFunc(http.MethodGet, "/aggregator/sources", aggregatorHandlers.Sources)
+	editor.HandleFunc(http.MethodPost, "/aggregator/sources", aggregatorHandlers.SaveSource)
+	editor.HandleFunc(http.MethodDelete, "/aggregator/sources/:id", aggregatorHandlers.DeleteSource)
+	editor.HandleFunc(http.MethodPost, "/aggregator/sources/:id/test", aggregatorHandlers.TestSource)
+	editor.HandleFunc(http.MethodGet, "/aggregator/items", aggregatorHandlers.Items)
+	editor.HandleFunc(http.MethodGet, "/aggregator/items/:id", aggregatorHandlers.Item)
+	editor.HandleFunc(http.MethodPost, "/aggregator/items/:id/review", aggregatorHandlers.Review)
+	editor.HandleFunc(http.MethodPost, "/aggregator/items/:id/publish", aggregatorHandlers.Publish)
+	editor.HandleFunc(http.MethodPost, "/aggregator/cycle", aggregatorHandlers.Cycle)
+	editor.HandleFunc(http.MethodGet, "/aggregator/check", aggregatorHandlers.CheckDraft)
+	editor.HandleFunc(http.MethodPost, "/aggregator/desk", aggregatorHandlers.RecordDesk)
+	editor.HandleFunc(http.MethodDelete, "/aggregator/desk", aggregatorHandlers.ForgetDesk)
+	editor.HandleFunc(http.MethodGet, "/aggregator/report", aggregatorHandlers.Report)
+
 	editor.HandleFunc(http.MethodGet, "/newsletter", newsletters.List)
 	editor.HandleFunc(http.MethodDelete, "/newsletter/:id", newsletters.Remove)
 
@@ -150,9 +181,29 @@ func main() {
 	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
 	trusted := authsvc.TrustedPrincipal(sessions)(mux)
 
+	if cfg.AggregatorEnabled {
+		if err := aggregatorService.EnsureSources(context.Background()); err != nil {
+			log.Printf("content-service: nie przygotowano źródeł agregatora: %v", err)
+		}
+		aggregatorService.Start(context.Background())
+	}
+
 	if err := app.Run(cfg, app.Wrap(trusted, cfg)); err != nil {
 		log.Fatalf("content-service: %v", err)
 	}
+}
+
+// trustList turns the configured trust levels into the model's own values.
+func trustList(values []string) []model.SourceTrust {
+	trusts := make([]model.SourceTrust, 0, len(values))
+	for _, value := range values {
+		trimmed := strings.ToUpper(strings.TrimSpace(value))
+		if trimmed == "" {
+			continue
+		}
+		trusts = append(trusts, model.SourceTrust(trimmed))
+	}
+	return trusts
 }
 
 // publicAliases are the content addresses the frontend calls without a session.

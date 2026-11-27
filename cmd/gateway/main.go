@@ -245,6 +245,7 @@ func gatewayRoutes(cfg config.Config) []route {
 		{prefix: "/editor/push", target: cfg.ContentURL},
 		{prefix: "/editor/analytics", target: cfg.ContentURL},
 		{prefix: "/editor/experiments", target: cfg.ContentURL},
+		{prefix: "/editor/aggregator", target: cfg.ContentURL},
 		{prefix: "/editor/marketplace", target: cfg.MarketplaceURL},
 		{prefix: "/editor/reports", target: cfg.MarketplaceURL},
 		{
@@ -259,7 +260,8 @@ func gatewayRoutes(cfg config.Config) []route {
 			prefix:  "/editor",
 			target:  cfg.ModerationURL,
 			exclude: []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/newsletter",
-				"/editor/push", "/editor/analytics", "/editor/experiments", "/editor/marketplace", "/editor/reports", "/editor/posts"},
+				"/editor/push", "/editor/analytics", "/editor/experiments", "/editor/aggregator",
+				"/editor/marketplace", "/editor/reports", "/editor/posts"},
 		},
 		{prefix: "/content", target: cfg.ContentURL},
 	}
