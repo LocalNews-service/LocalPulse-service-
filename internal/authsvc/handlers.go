@@ -18,14 +18,15 @@ type Handlers struct {
 	service   *Service
 	recaptcha RecaptchaVerifier
 	cookies   CookiePolicy
+	editorKey string
 }
 
 type RecaptchaVerifier interface {
 	Verify(ctx context.Context, token, remoteIP string) error
 }
 
-func NewHandlers(service *Service, recaptcha RecaptchaVerifier, cookies CookiePolicy) *Handlers {
-	return &Handlers{service: service, recaptcha: recaptcha, cookies: cookies}
+func NewHandlers(service *Service, recaptcha RecaptchaVerifier, cookies CookiePolicy, editorKey string) *Handlers {
+	return &Handlers{service: service, recaptcha: recaptcha, cookies: cookies, editorKey: editorKey}
 }
 
 type registerRequest struct {
@@ -35,6 +36,7 @@ type registerRequest struct {
 	ConfirmPassword string `json:"confirmPassword"`
 	AcceptTerms     any    `json:"acceptTerms"`
 	Role            string `json:"role"`
+	EditorKey       string `json:"editorKey"`
 	RecaptchaToken  string `json:"recaptchaToken"`
 }
 
@@ -67,18 +69,35 @@ func (h *Handlers) Register(w http.ResponseWriter, r *http.Request) error {
 		return validationError("Błąd walidacji", details)
 	}
 
-	role := auth.RoleUser
-	if strings.EqualFold(strings.TrimSpace(payload.Role), "editor") {
-		role = auth.RoleEditor
-	}
-
-	user, session, err := h.service.Register(
-		r.Context(),
-		strings.TrimSpace(payload.Name),
-		normalizeEmail(payload.Email),
-		payload.Password,
-		role,
+	var (
+		user    model.User
+		session auth.Session
+		err     error
 	)
+	if strings.EqualFold(strings.TrimSpace(payload.Role), "editor") {
+		user, session, err = h.service.RegisterEditor(
+			r.Context(),
+			strings.TrimSpace(payload.Name),
+			normalizeEmail(payload.Email),
+			payload.Password,
+			payload.EditorKey,
+			h.editorKey,
+		)
+	} else {
+		user, session, err = h.service.Register(
+			r.Context(),
+			strings.TrimSpace(payload.Name),
+			normalizeEmail(payload.Email),
+			payload.Password,
+			auth.RoleUser,
+		)
+	}
+	if errors.Is(err, ErrEditorKeyRequired) {
+		return httpx.NewError(http.StatusForbidden, "EDITOR_KEY_REQUIRED", "Rejestracja redakcji jest wyłączona — skontaktuj się z administratorem portalu")
+	}
+	if errors.Is(err, ErrEditorKeyInvalid) {
+		return httpx.Forbidden("Nieprawidłowy klucz redakcji")
+	}
 	if errors.Is(err, ErrEmailExists) {
 		return httpx.NewError(http.StatusConflict, "EMAIL_EXISTS", "Konto z tym adresem email już istnieje")
 	}
@@ -189,6 +208,9 @@ func validateRegistration(payload registerRequest) []httpx.FieldDetail {
 	}
 	if !acceptedTerms(payload.AcceptTerms) {
 		errors.Add("acceptTerms", "Musisz zaakceptować regulamin")
+	}
+	if strings.EqualFold(strings.TrimSpace(payload.Role), "editor") && strings.TrimSpace(payload.EditorKey) == "" {
+		errors.Add("editorKey", "Klucz redakcji jest wymagany")
 	}
 	return toDetails(errors)
 }

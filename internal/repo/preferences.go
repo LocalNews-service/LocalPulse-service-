@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/localpulse/service/internal/model"
 )
 
 const (
@@ -90,9 +89,9 @@ func (r *Preferences) TopCategories(ctx context.Context, userID, visitorID strin
 
 // ForYou builds the reader's front page: their strongest categories first, then
 // the freshest articles of those categories, and nothing older than a month.
-func (r *Preferences) ForYou(ctx context.Context, slugs []string) ([]model.FeedPost, error) {
+func (r *Preferences) ForYou(ctx context.Context, slugs []string) ([]FeedPost, error) {
 	if len(slugs) == 0 {
-		return []model.FeedPost{}, nil
+		return []FeedPost{}, nil
 	}
 
 	rows, err := r.pool.Query(ctx, `
@@ -109,9 +108,9 @@ func (r *Preferences) ForYou(ctx context.Context, slugs []string) ([]model.FeedP
 	}
 	defer rows.Close()
 
-	posts := make([]model.FeedPost, 0, 40)
+	posts := make([]FeedPost, 0, 40)
 	for rows.Next() {
-		var post model.FeedPost
+		var post FeedPost
 		var published time.Time
 		if err := rows.Scan(&post.Slug, &post.Title, &post.Summary, &post.Category, &post.Author,
 			&post.ImageURL, &published, &post.CategorySlug); err != nil {

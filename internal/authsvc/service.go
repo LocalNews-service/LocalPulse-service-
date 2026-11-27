@@ -3,6 +3,7 @@ package authsvc
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/localpulse/service/internal/auth"
@@ -30,7 +31,15 @@ var (
 	ErrEmailExists        = errors.New("auth: email już istnieje")
 	ErrInvalidCredentials = errors.New("auth: nieprawidłowe dane")
 	ErrNotEditor          = errors.New("auth: brak uprawnień redaktora")
+	ErrEditorKeyRequired  = errors.New("auth: brak klucza redakcji")
+	ErrEditorKeyInvalid   = errors.New("auth: nieprawidłowy klucz redakcji")
 )
+
+// IsEditorKeyProblem reports whether a registration failed because of the
+// editorial key rather than the data the person typed.
+func IsEditorKeyProblem(err error) bool {
+	return errors.Is(err, ErrEditorKeyRequired) || errors.Is(err, ErrEditorKeyInvalid)
+}
 
 func (s *Service) Register(ctx context.Context, name, email, password string, role auth.Role) (model.User, auth.Session, error) {
 	if _, err := s.users.FindByEmail(ctx, email); err == nil {
@@ -49,6 +58,30 @@ func (s *Service) Register(ctx context.Context, name, email, password string, ro
 		return model.User{}, auth.Session{}, err
 	}
 	return user, session, nil
+}
+
+// RegisterEditor creates an editorial account only when the redakcja's own key
+// is presented, so a public form cannot hand out moderation rights.
+func (s *Service) RegisterEditor(ctx context.Context, name, email, password, key, expected string) (model.User, auth.Session, error) {
+	if strings.TrimSpace(expected) == "" {
+		return model.User{}, auth.Session{}, ErrEditorKeyRequired
+	}
+	if !secureEqual(strings.TrimSpace(key), expected) {
+		return model.User{}, auth.Session{}, ErrEditorKeyInvalid
+	}
+	return s.Register(ctx, name, email, password, auth.RoleEditor)
+}
+
+// secureEqual compares two secrets in constant time.
+func secureEqual(left, right string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	var diff byte
+	for index := 0; index < len(left); index++ {
+		diff |= left[index] ^ right[index]
+	}
+	return diff == 0
 }
 
 func (s *Service) Login(ctx context.Context, email, password string, requireEditor bool) (model.User, auth.Session, error) {

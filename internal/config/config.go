@@ -17,16 +17,17 @@ type Config struct {
 	ModerationURL  string
 	MarketplaceURL string
 	AllowedOrigins []string
-	SessionTTL     time.Duration
-	CookieSecure   bool
-	RecaptchaKey   string
-	RecaptchaScore float64
-	OpenRouterKey  string
-	OpenRouterMdl  string
-	ReadTimeout    time.Duration
-	WriteTimeout   time.Duration
-	StaticDir      string
-	Seed           bool
+	SessionTTL      time.Duration
+	CookieSecure    bool
+	RecaptchaKey    string
+	RecaptchaScore  float64
+	EditorSignupKey string
+	OpenRouterKey   string
+	OpenRouterMdl   string
+	ReadTimeout     time.Duration
+	WriteTimeout    time.Duration
+	StaticDir       string
+	Seed            bool
 
 	PublicSiteURL   string
 	ResendAPIKey    string
@@ -44,6 +45,13 @@ type Config struct {
 	PushPublicKey  string
 	PushPrivateKey string
 	PushSubject    string
+
+	AggregatorEnabled          bool
+	AggregatorAutoPublish      bool
+	AggregatorAutoTrust        []string
+	AggregatorAuthorID         string
+	AggregatorDefaultCategory  string
+	AggregatorDefaultLocality  string
 }
 
 const (
@@ -64,16 +72,17 @@ func Load(serviceName string) (Config, error) {
 		ModerationURL:  env("MODERATION_SERVICE_URL", "http://127.0.0.1:8083"),
 		MarketplaceURL: env("MARKETPLACE_SERVICE_URL", "http://127.0.0.1:8084"),
 		AllowedOrigins: splitList(env("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")),
-		SessionTTL:     envDuration("SESSION_TTL", defaultSessionTTL),
-		CookieSecure:   envBool("SESSION_COOKIE_SECURE", false),
-		RecaptchaKey:   env("RECAPTCHA_SECRET_KEY", ""),
-		RecaptchaScore: envFloat("RECAPTCHA_MIN_SCORE", defaultRecaptcha),
-		OpenRouterKey:  env("OPENROUTER_API_KEY", ""),
-		OpenRouterMdl:  env("OPENROUTER_MODEL", defaultOpenRouter),
-		ReadTimeout:    envDuration("HTTP_READ_TIMEOUT", defaultReadTimeout),
-		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", defaultWriteTimeout),
-		StaticDir:      env("STATIC_DIR", ""),
-		Seed:           envBool("SEED_DATA", false),
+		SessionTTL:      envDuration("SESSION_TTL", defaultSessionTTL),
+		CookieSecure:    envBool("SESSION_COOKIE_SECURE", false),
+		RecaptchaKey:    env("RECAPTCHA_SECRET_KEY", ""),
+		RecaptchaScore:  envFloat("RECAPTCHA_MIN_SCORE", defaultRecaptcha),
+		EditorSignupKey: env("EDITOR_SIGNUP_KEY", ""),
+		OpenRouterKey:   env("OPENROUTER_API_KEY", ""),
+		OpenRouterMdl:   env("OPENROUTER_MODEL", defaultOpenRouter),
+		ReadTimeout:     envDuration("HTTP_READ_TIMEOUT", defaultReadTimeout),
+		WriteTimeout:    envDuration("HTTP_WRITE_TIMEOUT", defaultWriteTimeout),
+		StaticDir:       env("STATIC_DIR", ""),
+		Seed:            envBool("SEED_DATA", false),
 
 		PublicSiteURL:             env("PUBLIC_SITE_URL", "https://panoramakraju.pl"),
 		ResendAPIKey:              env("RESEND_API_KEY", ""),
@@ -91,6 +100,13 @@ func Load(serviceName string) (Config, error) {
 		PushPublicKey:  env("WEBPUSH_PUBLIC_KEY", ""),
 		PushPrivateKey: env("WEBPUSH_PRIVATE_KEY", ""),
 		PushSubject:    env("WEBPUSH_SUBJECT", "mailto:redakcja@panoramakraju.pl"),
+
+		AggregatorEnabled:         envBool("AGGREGATOR_ENABLED", true),
+		AggregatorAutoPublish:     envBool("AGGREGATOR_AUTO_PUBLISH", true),
+		AggregatorAutoTrust:       splitList(env("AGGREGATOR_AUTO_TRUST", "LICENSED,OWN")),
+		AggregatorAuthorID:        env("AGGREGATOR_AUTHOR_ID", ""),
+		AggregatorDefaultCategory: env("AGGREGATOR_DEFAULT_CATEGORY", "wiadomosci"),
+		AggregatorDefaultLocality: env("AGGREGATOR_DEFAULT_LOCALITY", ""),
 	}
 
 	if err := cfg.Validate(); err != nil {

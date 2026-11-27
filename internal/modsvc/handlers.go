@@ -1,11 +1,14 @@
 package modsvc
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/localpulse/service/internal/aggregator"
 	"github.com/localpulse/service/internal/auth"
 	"github.com/localpulse/service/internal/httpx"
 	"github.com/localpulse/service/internal/model"
@@ -21,6 +24,7 @@ type Handlers struct {
 	notify        *repo.Notifier
 	notifications *repo.Notifications
 	workflow      *repo.Workflow
+	aggregator    *repo.Aggregator
 }
 
 func NewHandlers(
@@ -32,6 +36,7 @@ func NewHandlers(
 	notify *repo.Notifier,
 	notifications *repo.Notifications,
 	workflow *repo.Workflow,
+	aggregator *repo.Aggregator,
 ) *Handlers {
 	return &Handlers{
 		content:       content,
@@ -42,6 +47,7 @@ func NewHandlers(
 		notify:        notify,
 		notifications: notifications,
 		workflow:      workflow,
+		aggregator:    aggregator,
 	}
 }
 
@@ -390,12 +396,55 @@ func (h *Handlers) PublishPost(w http.ResponseWriter, r *http.Request) error {
 		h.record(r, "post", "publish", model.NotificationRefs{SubmissionID: payload.SubmissionID, PostID: &postID})
 	}
 
+	if h.aggregator != nil {
+		if err := h.recordOwnMaterial(r.Context(), postID, payload); err != nil {
+			log.Printf("moderacja: nie zapisano materiału redakcji w kolejce agregatora: %v", err)
+		}
+	}
+
 	post, err := h.content.PostByID(r.Context(), postID)
 	if err != nil {
 		return err
 	}
 	httpx.WriteJSON(w, http.StatusCreated, post)
 	return nil
+}
+
+// recordOwnMaterial keeps the post in the newsroom's own source, which is what
+// the aggregator compares against so the same story is never published twice.
+func (h *Handlers) recordOwnMaterial(ctx context.Context, postID string, payload publishRequest) error {
+	source, err := h.aggregator.DeskSource(ctx)
+	if err != nil {
+		return err
+	}
+
+	locality := ""
+	if len(payload.LocalityTags) > 0 {
+		locality = payload.LocalityTags[0]
+	}
+
+	item := model.AggregatedItem{
+		SourceID:    source.ID,
+		ExternalID:  postID,
+		URL:         "/artykuly/" + postID,
+		Title:       strings.TrimSpace(payload.Title),
+		Summary:     repo.TrimText(payload.Summary, 400),
+		Content:     payload.Content,
+		PublishedAt: time.Now().UTC(),
+		Fingerprint: aggregator.Fingerprint(payload.Title),
+		Status:      model.AggregatedApproved,
+		PostID:      &postID,
+	}
+	if strings.TrimSpace(payload.CategoryID) != "" {
+		category := strings.TrimSpace(payload.CategoryID)
+		item.CategoryID = &category
+	}
+	if locality != "" {
+		item.LocalitySlug = &locality
+	}
+
+	_, err = h.aggregator.SaveItem(ctx, item)
+	return err
 }
 
 func severityOr(severity string) string {

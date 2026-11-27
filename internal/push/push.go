@@ -7,16 +7,28 @@ import (
 	"crypto/cipher"
 	"crypto/ecdh"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/localpulse/service/internal/config"
+	"golang.org/x/crypto/hkdf"
 )
+
+// hkdfExpand derives one key of length bytes from a pseudo-random key.
+func hkdfExpand(prk, info []byte, length int) ([]byte, error) {
+	out := make([]byte, length)
+	if _, err := io.ReadFull(hkdf.Expand(sha256.New, prk, info), out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
 const (
 	recordSize = 4096
@@ -160,23 +172,37 @@ func encrypt(payload []byte, p256dh, authSecret string) ([]byte, error) {
 		return nil, err
 	}
 
-	prk := hkdfExtract(auth, shared)
+	prk := hkdf.Extract(sha256.New, shared, auth)
 	keyInfo := append([]byte("WebPush: info\x00"), userKey...)
 	keyInfo = append(keyInfo, local.PublicKey().Bytes()...)
-	keyMaterial := hkdfExpand(prk, keyInfo, 32)
+	keyMaterial, err := hkdfExpand(prk, keyInfo, 32)
+	if err != nil {
+		return nil, err
+	}
 
-	prkKey := hkdfExtract(salt, keyMaterial)
-	contentKey := hkdfExpand(prkKey, []byte("Content-Encoding: aes128gcm\x00"), 16)
-	nonce := hkdfExpand(prkKey, []byte("Content-Encoding: nonce\x00"), 12)
+	prkKey := hkdf.Extract(sha256.New, keyMaterial, salt)
+	contentKey, err := hkdfExpand(prkKey, []byte("Content-Encoding: aes128gcm\x00"), 16)
+	if err != nil {
+		return nil, err
+	}
+	nonce, err := hkdfExpand(prkKey, []byte("Content-Encoding: nonce\x00"), 12)
+	if err != nil {
+		return nil, err
+	}
 
 	block, err := aes.NewCipher(contentKey)
 	if err != nil {
 		return nil, err
 	}
 
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+
 	padded := append(append([]byte{}, payload...), 0x02)
 	encrypted := make([]byte, len(padded))
-	cipher.NewGCM(block).Seal(encrypted[:0], nonce, padded, nil)
+	aead.Seal(encrypted[:0], nonce, padded, nil)
 
 	header := make([]byte, 0, 16+4+1+65)
 	header = append(header, salt...)

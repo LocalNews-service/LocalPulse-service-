@@ -71,6 +71,17 @@ func (h *Handlers) Posts(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// MapPosts feeds the national map with every published article that has
+// coordinates, so events and offers are drawn on the same frame.
+func (h *Handlers) MapPosts(w http.ResponseWriter, r *http.Request) error {
+	posts, err := h.content.MapPosts(r.Context(), 0)
+	if err != nil {
+		return err
+	}
+	httpx.WriteJSON(w, http.StatusOK, posts)
+	return nil
+}
+
 func (h *Handlers) Post(w http.ResponseWriter, r *http.Request) error {
 	post, err := h.content.Post(r.Context(), httpx.PathParam(r, "slug"))
 	if err != nil {

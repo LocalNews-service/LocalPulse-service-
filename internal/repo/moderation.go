@@ -237,9 +237,11 @@ func (r *Moderation) Overview(ctx context.Context) (model.EditorOverview, error)
 			(SELECT count(*) FROM "User" WHERE role = 'USER'),
 			(SELECT count(*) FROM "Post"),
 			(SELECT count(*) FROM "Classified" WHERE status = 'PENDING'),
-			(SELECT count(*) FROM "BusinessListing" WHERE status = 'PENDING')`).
+			(SELECT count(*) FROM "BusinessListing" WHERE status = 'PENDING'),
+			(SELECT count(*) FROM "AggregatedItem" WHERE status = 'PENDING')`).
 		Scan(&overview.Pending, &overview.Approved, &overview.Published,
-			&overview.Users, &overview.Posts, &overview.ClassifiedsPending, &overview.BusinessPending)
+			&overview.Users, &overview.Posts, &overview.ClassifiedsPending, &overview.BusinessPending,
+			&overview.AggregatedPending)
 	if err != nil {
 		return model.EditorOverview{}, err
 	}

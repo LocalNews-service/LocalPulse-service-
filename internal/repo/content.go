@@ -10,6 +10,8 @@ import (
 	"github.com/localpulse/service/internal/model"
 )
 
+const mapPostsLimit = 500
+
 type Content struct {
 	pool *pgxpool.Pool
 }
@@ -93,6 +95,16 @@ func (r *Content) Posts(ctx context.Context, category, locality string) ([]model
 	query += ` ORDER BY p."publishedAt" DESC`
 
 	return r.scanPosts(ctx, query, args...)
+}
+
+// MapPosts returns the published articles that carry coordinates, newest first,
+// so the national map shows the whole country rather than the seeded sample.
+func (r *Content) MapPosts(ctx context.Context, limit int) ([]model.Post, error) {
+	if limit <= 0 || limit > mapPostsLimit {
+		limit = mapPostsLimit
+	}
+	return r.scanPosts(ctx, postSelect+` WHERE p.lat <> 0 AND p.lng <> 0
+		ORDER BY p."publishedAt" DESC LIMIT $1`, limit)
 }
 
 func (r *Content) Search(ctx context.Context, phrase string, limit int) ([]model.Post, error) {

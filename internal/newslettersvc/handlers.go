@@ -1,4 +1,4 @@
-package newsletter
+package newslettersvc
 
 import (
 	"crypto/rand"
@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/localpulse/service/internal/auth"
+	"github.com/localpulse/service/internal/config"
 	"github.com/localpulse/service/internal/httpx"
+	"github.com/localpulse/service/internal/newsletter"
 	"github.com/localpulse/service/internal/repo"
 )
 
@@ -29,15 +31,16 @@ const (
 // and the editor's list.
 type Handlers struct {
 	list     *repo.Newsletter
-	sender   Sender
+	sender   newsletter.Sender
+	config   config.Config
 	rateHour int
 }
 
-func NewHandlers(list *repo.Newsletter, sender Sender, ratePerHour int) *Handlers {
+func NewHandlers(list *repo.Newsletter, sender newsletter.Sender, cfg config.Config, ratePerHour int) *Handlers {
 	if ratePerHour <= 0 {
 		ratePerHour = 5
 	}
-	return &Handlers{list: list, sender: sender, rateHour: ratePerHour}
+	return &Handlers{list: list, sender: sender, config: cfg, rateHour: ratePerHour}
 }
 
 type subscribeRequest struct {
@@ -102,7 +105,7 @@ func (h *Handlers) Subscribe(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	message := h.sender.confirmationMessage(subscriber.Email, subscriber.Name, confirmToken)
+	message := newsletter.ConfirmationMessage(h.config, subscriber.Email, subscriber.Name, confirmToken)
 	providerID, sendErr := h.sender.Send(message)
 	if err := h.list.RecordDelivery(r.Context(), subscriber.ID, message.Subject, h.sender.Name(), providerID, sendErr); err != nil {
 		log.Printf("newsletter: zapis wysyłki: %v", err)
@@ -138,7 +141,7 @@ func (h *Handlers) resendConfirmation(w http.ResponseWriter, r *http.Request, em
 		return err
 	}
 
-	message := h.sender.confirmationMessage(subscriber.Email, subscriber.Name, token)
+	message := newsletter.ConfirmationMessage(h.config, subscriber.Email, subscriber.Name, token)
 	providerID, sendErr := h.sender.Send(message)
 	if err := h.list.RecordDelivery(r.Context(), subscriber.ID, message.Subject, h.sender.Name(), providerID, sendErr); err != nil {
 		log.Printf("newsletter: zapis wysyłki: %v", err)
@@ -165,7 +168,7 @@ func (h *Handlers) Confirm(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	message := h.sender.welcomeMessage(subscriber.Email, subscriber.Name, unsubscribeToken)
+	message := newsletter.WelcomeMessage(h.config, subscriber.Email, subscriber.Name, unsubscribeToken)
 	providerID, sendErr := h.sender.Send(message)
 	if err := h.list.RecordDelivery(r.Context(), subscriber.ID, message.Subject, h.sender.Name(), providerID, sendErr); err != nil {
 		log.Printf("newsletter: zapis wysyłki: %v", err)

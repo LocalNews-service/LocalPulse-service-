@@ -138,6 +138,17 @@ Wypisz się jednym kliknięciem: %s`, greeting, link),
 	}
 }
 
+// ConfirmationMessage is the double opt-in e-mail the newsletter service sends
+// for a new subscriber; the settings come from the site's own configuration.
+func ConfirmationMessage(cfg config.Config, to, name, token string) Message {
+	return newSettings(cfg).confirmationMessage(to, name, token)
+}
+
+// WelcomeMessage is sent once the address is confirmed.
+func WelcomeMessage(cfg config.Config, to, name, unsubscribeToken string) Message {
+	return newSettings(cfg).welcomeMessage(to, name, unsubscribeToken)
+}
+
 func valueOr(value, fallback string) string {
 	if strings.TrimSpace(value) == "" {
 		return fallback

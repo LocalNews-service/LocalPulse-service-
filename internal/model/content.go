@@ -129,6 +129,7 @@ type EditorOverview struct {
 	Posts              int `json:"posts"`
 	ClassifiedsPending int `json:"classifiedsPending"`
 	BusinessPending    int `json:"businessPending"`
+	AggregatedPending  int `json:"aggregatedPending"`
 }
 
 type EditorUser struct {
