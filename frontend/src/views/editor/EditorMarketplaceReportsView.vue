@@ -54,7 +54,7 @@ const updateMutation = useMutation({
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-md bg-rose-100 px-2 py-0.5 text-xs font-bold text-rose-800">
+              <span class="rounded-md bg-destructive/12 px-2 py-0.5 text-xs font-bold text-destructive">
                 {{ reportReasonLabel(report.reason) }}
               </span>
               <span class="text-xs font-semibold text-muted-foreground">{{ reportStatusLabel(report.status) }}</span>
