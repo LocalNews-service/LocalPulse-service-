@@ -8,7 +8,9 @@ import AppInput from "@/components/ui/AppInput.vue";
 import { createMarketplaceAd, fetchMarketplaceCategories } from "@/api/marketplace.api";
 import { formatAdPrice } from "@/lib/ads";
 import { useAdDraft } from "@/lib/ad-draft";
+import LeaveGuard from "@/components/ui/LeaveGuard.vue";
 import { useAuthStore } from "@/stores/auth";
+import { markDirty } from "@/lib/unsaved";
 import { useToastStore } from "@/stores/toast";
 
 const STEPS = ["Kategoria", "Szczegóły", "Zdjęcia i cena", "Podgląd"] as const;
@@ -72,6 +74,7 @@ const publish = useMutation({
 function next(): void {
   if (!canContinue.value) return;
   save();
+  markDirty(true);
   step.value += 1;
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -82,12 +85,15 @@ function back(): void {
 
 function discard(): void {
   reset();
+  markDirty(false);
   toast.info("Szkic usunięty");
 }
 </script>
 
 <template>
   <div class="container max-w-3xl py-8">
+    <LeaveGuard title="Opuścić dodawanie ogłoszenia?" />
+
     <header class="mb-6">
       <h1 class="text-3xl font-black">Dodaj ogłoszenie</h1>
       <p class="mt-2 text-sm text-muted-foreground">

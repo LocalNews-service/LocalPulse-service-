@@ -60,6 +60,10 @@ export interface ExperimentResult {
   variants: ExperimentVariantStats[];
 }
 
+export function startSession(sessionId: string, deviceType: string): Promise<void> {
+  return request<void>("/analytics/session", { method: "POST", body: { sessionId, deviceType }, keepalive: true });
+}
+
 export function sendVitals(sample: VitalsSample): Promise<void> {
   return request<void>("/analytics/vitals", { method: "POST", body: sample, keepalive: true });
 }

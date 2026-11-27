@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { cn } from "@/lib/utils";
+import ResponsiveImage from "@/components/ui/ResponsiveImage.vue";
+import { CARD_SIZES } from "@/lib/image";
 
 export interface ContentCardAction {
   label: string;
@@ -38,16 +40,13 @@ const cardClass = computed(() =>
   <article :class="cardClass">
     <RouterLink v-if="props.to" :to="props.to" class="flex min-h-0 flex-1 flex-col">
       <div :class="cn(ratio, 'relative w-full overflow-hidden bg-muted')">
-        <img
+        <ResponsiveImage
           v-if="props.image"
           :src="props.image"
           :alt="props.imageAlt || props.title"
+          :sizes="CARD_SIZES"
+          :eager="props.eager"
           class="absolute inset-0 h-full w-full object-cover"
-          width="640"
-          height="360"
-          :loading="props.eager ? 'eager' : 'lazy'"
-          :fetchpriority="props.eager ? 'high' : 'auto'"
-          decoding="async"
         />
       </div>
       <div class="flex min-h-0 flex-1 flex-col gap-1 p-4">
@@ -63,16 +62,13 @@ const cardClass = computed(() =>
 
     <div v-else class="flex min-h-0 flex-1 flex-col">
       <div :class="cn(ratio, 'relative w-full overflow-hidden bg-muted')">
-        <img
+        <ResponsiveImage
           v-if="props.image"
           :src="props.image"
           :alt="props.imageAlt || props.title"
+          :sizes="CARD_SIZES"
+          :eager="props.eager"
           class="absolute inset-0 h-full w-full object-cover"
-          width="640"
-          height="360"
-          :loading="props.eager ? 'eager' : 'lazy'"
-          :fetchpriority="props.eager ? 'high' : 'auto'"
-          decoding="async"
         />
       </div>
       <div class="flex min-h-0 flex-1 flex-col gap-1 p-4">

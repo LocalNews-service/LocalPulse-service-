@@ -1,6 +1,6 @@
 import { onMounted } from "vue";
-import { sendVitals } from "@/api/analytics.api";
-import { isConsentGiven, visitorId } from "@/lib/visitor";
+import { sendVitals, startSession } from "@/api/analytics.api";
+import { isConsentGiven, sessionId, visitorId } from "@/lib/visitor";
 
 type MetricName = "LCP" | "CLS" | "INP" | "TTFB" | "FCP";
 
@@ -47,6 +47,8 @@ function report(metric: MetricName, value: number): void {
 // p75 per metric. Samples are only sent when the reader allowed analytics.
 export function useWebVitals(): void {
   onMounted(() => {
+    void startSession(sessionId(), deviceType()).catch(() => undefined);
+
     if (typeof PerformanceObserver === "undefined") return;
 
     const flush = (): void => {
@@ -59,11 +61,12 @@ export function useWebVitals(): void {
       if (paint) report("FCP", paint.startTime);
     };
 
+    let lcp = 0;
     try {
       new PerformanceObserver((list) => {
         const entries = list.getEntries();
-        const last = entries[entries.length - 1] as PerformanceEntry & { value?: number };
-        if (last) report("LCP", last.startTime);
+        const last = entries[entries.length - 1];
+        if (last) lcp = last.startTime;
       }).observe({ type: "largest-contentful-paint", buffered: true });
     } catch {
       // przeglądarka nie wspiera LCP — pozostałe metryki nadal działają
@@ -80,11 +83,13 @@ export function useWebVitals(): void {
       // brak layout-shift
     }
 
+    let inp = 0;
     try {
       new PerformanceObserver((list) => {
-        const entries = list.getEntries() as (PerformanceEntry & { duration?: number })[];
-        const worst = entries.reduce((max, entry) => Math.max(max, entry.duration ?? 0), 0);
-        if (worst > 0) report("INP", worst);
+        for (const entry of list.getEntries() as (PerformanceEntry & { duration?: number })[]) {
+          const duration = entry.duration ?? 0;
+          if (duration > inp) inp = duration;
+        }
       }).observe({ type: "event", buffered: true, durationThreshold: 40 } as PerformanceObserverInit);
     } catch {
       // brak INP
@@ -93,6 +98,8 @@ export function useWebVitals(): void {
     const finish = (): void => {
       flush();
       report("CLS", cls);
+      if (lcp > 0) report("LCP", lcp);
+      if (inp > 0) report("INP", inp);
     };
 
     if (document.readyState === "complete") {

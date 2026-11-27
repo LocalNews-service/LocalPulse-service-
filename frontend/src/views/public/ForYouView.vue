@@ -80,7 +80,12 @@ onMounted(load);
     </header>
 
     <p v-if="loading" class="py-12 text-center text-slate-500">Wczytywanie…</p>
-    <p v-else-if="error" class="py-12 text-center text-rose-600">{{ error }}</p>
+    <div v-else-if="error" class="rounded-xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-600">
+      <p class="text-rose-600">{{ error }}</p>
+      <button type="button" class="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold" @click="load">
+        Spróbuj ponownie
+      </button>
+    </div>
     <p v-else-if="!feed?.personalized" class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-slate-600 dark:border-slate-600 dark:text-slate-300">
       Nie mamy jeszcze z czego ułożyć propozycji. Przeczytaj kilka artykułów, a wróć tutaj.
     </p>

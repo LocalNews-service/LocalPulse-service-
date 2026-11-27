@@ -122,6 +122,12 @@ function goToPage(next: number): void {
           Ładuję firmy…
         </p>
 
+        <div v-else-if="listing.isError.value" class="rounded-3xl border border-dashed p-10 text-center">
+          <h2 class="text-lg font-black">Nie udało się wczytać firm</h2>
+          <p class="mt-2 text-sm text-muted-foreground">Sprawdź połączenie i spróbuj ponownie.</p>
+          <AppButton class="mt-4" variant="outline" @click="listing.refetch()">Spróbuj ponownie</AppButton>
+        </div>
+
         <div v-else-if="!businesses.length" class="rounded-3xl border border-dashed p-10 text-center">
           <Store class="mx-auto mb-3 h-9 w-9 text-muted-foreground" aria-hidden="true" />
           <h2 class="text-lg font-black">Nic nie znaleźliśmy</h2>

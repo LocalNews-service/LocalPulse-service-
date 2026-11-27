@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { AlertTriangle } from "lucide-vue-next";
+import { setConfirm } from "@/lib/unsaved";
 
 const props = withDefaults(
   defineProps<{
@@ -35,10 +36,9 @@ function onBeforeUnload(event: BeforeUnloadEvent): void {
 }
 
 // guard returns a router guard result: it asks before leaving a dirty form.
-function guard(to: unknown, from: unknown): boolean {
-  if (ask()) return true;
+function guard(): boolean {
   pendingLeave = null;
-  return false;
+  return ask();
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -60,11 +60,13 @@ function confirmLeave(): void {
 }
 
 onMounted(() => {
+  setConfirm(ask);
   window.addEventListener("beforeunload", onBeforeUnload);
   window.addEventListener("keydown", onKeydown);
 });
 
 onBeforeUnmount(() => {
+  setConfirm(null);
   window.removeEventListener("beforeunload", onBeforeUnload);
   window.removeEventListener("keydown", onKeydown);
 });

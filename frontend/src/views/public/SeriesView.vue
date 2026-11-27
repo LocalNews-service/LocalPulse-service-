@@ -80,7 +80,12 @@ watch(slug, load);
       : [{ label: 'Programy' }]" />
 
     <p v-if="loading" class="py-16 text-center text-slate-500">Wczytywanie…</p>
-    <p v-else-if="error" class="py-16 text-center text-rose-600">{{ error }}</p>
+    <div v-else-if="error" class="py-16 text-center">
+      <p class="text-rose-600">{{ error }}</p>
+      <button type="button" class="mt-3 rounded-lg border px-4 py-2 text-sm font-semibold" @click="load">
+        Spróbuj ponownie
+      </button>
+    </div>
 
     <template v-else-if="detail">
       <header class="mb-8 flex flex-wrap items-start gap-4">

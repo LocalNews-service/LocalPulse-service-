@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router"
 import { useAuthStore } from "@/stores/auth";
 import { getEditorLoginUrl, getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
 import { readListState } from "@/lib/list-state";
+import { clearDirty, confirmNavigation } from "@/lib/unsaved";
 
 const UserLayout = () => import("@/components/cms/UserCmsLayout.vue");
 const EditorLayout = () => import("@/components/cms/EditorCmsLayout.vue");
@@ -235,6 +236,14 @@ export const router = createRouter({
  * Moves a page address to the URL the page should have: `/api/login` (an API
  * prefix a proxy left in the address) becomes `/login`.
  */
+router.beforeEach((to, from, next) => {
+  if (to.fullPath !== from.fullPath && !confirmNavigation()) {
+    next(false);
+    return;
+  }
+  next();
+});
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore();
   if (!auth.isAuthenticated && (!auth.isLoading || !auth.token)) {
@@ -271,4 +280,8 @@ router.beforeEach(async (to) => {
   }
 
   return true;
+});
+
+router.afterEach(() => {
+  clearDirty();
 });

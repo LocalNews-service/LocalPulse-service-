@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import { Eye, MessageSquare, Radio } from "lucide-vue-next";
 import AppBadge from "@/components/ui/AppBadge.vue";
+import ResponsiveImage from "@/components/ui/ResponsiveImage.vue";
+import { HERO_SIZES } from "@/lib/image";
 import { formatTimeAgo, getCategoryLabel } from "@/data/sample-incidents";
 import type { SampleIncident } from "@/data/sample-incidents";
 import pl from "@/i18n/pl";
@@ -17,11 +19,12 @@ const secondary = computed(() => props.incidents.slice(1, 3));
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <RouterLink :to="`/artykuly/${hero.slug}`" class="group lg:col-span-2">
         <div class="relative aspect-[16/9] overflow-hidden rounded-xl lg:aspect-[2/1]">
-          <img
+          <ResponsiveImage
             :src="hero.imageUrl"
             :alt="hero.title"
+            :sizes="HERO_SIZES"
+            eager
             class="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-            loading="eager"
           />
           <div class="absolute inset-0 bg-gradient-to-t from-foreground/90 via-foreground/30 to-transparent" />
           <div class="absolute inset-x-0 bottom-0 p-4 md:p-6">
@@ -48,12 +51,12 @@ const secondary = computed(() => props.incidents.slice(1, 3));
       <div class="flex flex-col gap-4">
         <RouterLink v-for="item in secondary" :key="item.id" :to="`/artykuly/${item.slug}`" class="group flex-1">
           <div class="relative h-full min-h-[180px] overflow-hidden rounded-xl">
-            <img
+            <ResponsiveImage
               v-if="item.imageUrl"
               :src="item.imageUrl"
               :alt="item.title"
+              :sizes="HERO_SIZES"
               class="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              loading="lazy"
             />
             <div class="absolute inset-0 bg-gradient-to-t from-foreground/90 via-foreground/20 to-transparent" />
             <div class="absolute inset-x-0 bottom-0 p-4">
