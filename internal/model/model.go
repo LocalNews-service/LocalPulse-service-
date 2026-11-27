@@ -62,6 +62,8 @@ type Coordinates struct {
 type PostAuthor struct {
 	Name     string `json:"name"`
 	Initials string `json:"initials"`
+	ID       string `json:"id,omitempty"`
+	Slug     string `json:"slug,omitempty"`
 }
 
 func NewPostAuthor(name string) PostAuthor {
@@ -100,6 +102,7 @@ type Post struct {
 	Comments     int             `json:"comments"`
 	Timeline     []TimelineEntry `json:"timeline"`
 	Author       PostAuthor      `json:"author"`
+	Tags         []Tag           `json:"tags"`
 }
 
 type Submission struct {
