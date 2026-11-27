@@ -8,6 +8,7 @@ import AppInput from "@/components/ui/AppInput.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import LocationPickerMap from "@/components/cms/LocationPickerMap.vue";
 import { createPost, fetchEditorCategories } from "@/api/editor.api";
+import { checkDeskTitle, type DeskCheck } from "@/api/aggregator.api";
 import type { PostPayload } from "@/api/editor.api";
 import { BILGORAJ_CENTER } from "@/lib/geo";
 import { useAuthStore } from "@/stores/auth";
@@ -40,6 +41,8 @@ const form = ref({
 });
 
 const errors = ref<Record<string, string>>({});
+const duplicate = ref<DeskCheck | null>(null);
+const checking = ref(false);
 
 const categoriesQuery = useQuery({
   queryKey: ["editor", "categories"],
@@ -80,8 +83,30 @@ function setCoordinates(coords: { lat: number; lng: number } | null): void {
   form.value.lng = coords.lng;
 }
 
+async function checkTitle(): Promise<void> {
+  const title = form.value.title.trim();
+  if (title.length < 5) {
+    duplicate.value = null;
+    return;
+  }
+
+  checking.value = true;
+  try {
+    const result = await checkDeskTitle(auth.token as string, title);
+    duplicate.value = result.duplicate ? result : null;
+  } catch {
+    duplicate.value = null;
+  } finally {
+    checking.value = false;
+  }
+}
+
 function onSubmit(): void {
   if (!validate()) return;
+  if (duplicate.value) {
+    toast.error("Podobny artykuł już jest w serwisie — zmień tytuł albo świadomie opublikuj ponownie.");
+    return;
+  }
   saveMutation.mutate({
     title: form.value.title.trim(),
     summary: form.value.summary.trim(),
@@ -112,8 +137,18 @@ function onSubmit(): void {
     <form class="space-y-4" novalidate @submit.prevent="onSubmit">
       <div>
         <label class="mb-1 block text-xs font-bold uppercase text-muted-foreground">Tytuł</label>
-        <AppInput v-model="form.title" data-testid="post-title" />
+        <AppInput v-model="form.title" data-testid="post-title" @blur="checkTitle" />
         <p v-if="errors.title" class="mt-1 text-xs font-bold text-destructive">{{ errors.title }}</p>
+        <p v-if="checking" class="mt-1 text-xs text-muted-foreground">Sprawdzam, czy temat już jest w serwisie…</p>
+        <div
+          v-else-if="duplicate"
+          class="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-800"
+        >
+          <span>
+            Podobny artykuł już istnieje ({{ Math.round(duplicate.similarity * 100) }}%): „{{ duplicate.match }}”.
+          </span>
+          <button type="button" class="font-bold underline" @click="duplicate = null">Publikuj mimo to</button>
+        </div>
       </div>
 
       <div>

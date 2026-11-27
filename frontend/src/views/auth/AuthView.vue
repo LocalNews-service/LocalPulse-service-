@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { ArrowRight, Lock, Mail, ShieldCheck, User } from "lucide-vue-next";
 import AppButton from "@/components/ui/AppButton.vue";
@@ -21,9 +21,9 @@ const toast = useToastStore();
 const isRegister = computed(
   () => route.path === "/register" || route.query.mode === "register",
 );
-const isEditor = computed(
-  () => route.query.editor === "1" || route.path === "/red" || route.path.startsWith("/editor"),
-);
+// The panel has its own addresses (/red, /red/rejestracja). Old links that
+// still carry ?editor=1 are sent there so nobody lands on the reader's form.
+const isEditor = computed(() => route.query.editor === "1" || route.path.startsWith("/red"));
 const redirect = computed(() => {
   const value = route.query.redirect;
   return typeof value === "string" && isSafeRedirect(value) ? value : undefined;
@@ -72,6 +72,16 @@ function queryFor(): Record<string, string> {
 }
 
 const switchLabel = computed(() => (isRegister.value ? "Mam już konto" : "Nie mam konta — rejestracja"));
+
+const editorEntryHref = computed(() =>
+  applicationUrl(isRegister.value ? "/red/rejestracja" : "/red", redirect.value ? { redirect: redirect.value } : {}),
+);
+
+onMounted(() => {
+  if (isEditor.value) {
+    void router.replace(editorEntryHref.value);
+  }
+});
 
 function validate(): boolean {
   const next: Record<string, string> = {};

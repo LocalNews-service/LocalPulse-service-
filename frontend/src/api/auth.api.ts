@@ -15,6 +15,7 @@ export interface RegisterPayload {
   confirmPassword: string;
   acceptTerms: boolean;
   role?: "user" | "editor";
+  editorKey?: string;
   recaptchaToken?: string;
 }
 

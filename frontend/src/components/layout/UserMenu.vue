@@ -25,7 +25,7 @@ const loginHref = computed(() =>
 async function handleLogout(): Promise<void> {
   const wasEditor = auth.isEditor;
   await auth.logout();
-  await router.push(wasEditor ? "/login?editor=1" : "/login");
+  await router.push(wasEditor ? "/red" : "/login");
 }
 </script>
 

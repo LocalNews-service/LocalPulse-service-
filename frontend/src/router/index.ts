@@ -133,7 +133,13 @@ const routes: RouteRecordRaw[] = [
         meta: { guestOnly: true },
       },
       { path: "rejestracja", name: "register-alias", redirect: "/register" },
-      { path: "red", name: "editor-login", component: () => import("@/views/auth/AuthView.vue"), meta: { guestOnly: true } },
+      { path: "red", name: "editor-login", component: () => import("@/views/auth/EditorAuthView.vue"), meta: { guestOnly: true } },
+      {
+        path: "red/rejestracja",
+        name: "editor-register",
+        component: () => import("@/views/auth/EditorAuthView.vue"),
+        meta: { guestOnly: true },
+      },
       {
         path: "zglos",
         name: "submit",
@@ -192,6 +198,11 @@ const routes: RouteRecordRaw[] = [
         path: "posts/compose/:submissionId",
         name: "editor-post-compose",
         component: () => import("@/views/editor/EditorPostComposeView.vue"),
+      },
+      {
+        path: "aggregator",
+        name: "editor-aggregator",
+        component: () => import("@/views/editor/EditorAggregatorView.vue"),
       },
       { path: "site-pages", name: "editor-site-pages", component: () => import("@/views/editor/EditorSitePagesView.vue") },
       { path: "portal", name: "editor-portal", component: () => import("@/views/editor/EditorPortalView.vue") },

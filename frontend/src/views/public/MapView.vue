@@ -8,7 +8,7 @@ import LeafletMap, { type MapMarker } from "@/components/cms/LeafletMap.vue";
 import CategoryFilter from "@/components/public/CategoryFilter.vue";
 import { sampleIncidents, formatTimeAgo, getCategoryLabel, getSeverityColor, getSeverityLabel } from "@/data/sample-incidents";
 import type { SampleIncident } from "@/data/sample-incidents";
-import { fetchCategories, fetchLocalities, fetchPosts } from "@/api/posts.api";
+import { fetchCategories, fetchLocalities, fetchMapPosts } from "@/api/posts.api";
 import { fetchMarketplaceMapPoints } from "@/api/marketplace.api";
 import { toIncident } from "@/lib/incident";
 import { POLAND_BOUNDS, POLAND_CENTER, POLAND_ZOOM, isInPoland } from "@/lib/geo";
@@ -39,10 +39,10 @@ const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: fetch
 const { data: localities } = useQuery({ queryKey: ["localities"], queryFn: fetchLocalities, retry: false });
 
 const postsQuery = useQuery({
-  queryKey: ["map-posts", locality],
-  queryFn: () => fetchPosts(locality.value !== "all" ? { locality: locality.value } : undefined),
+  queryKey: ["map-posts"],
+  queryFn: fetchMapPosts,
   retry: false,
-  staleTime: 30_000,
+  staleTime: 60_000,
 });
 
 const adsQuery = useQuery({
@@ -60,8 +60,14 @@ const adPoints = computed(() =>
 
 const sourceIncidents = computed<SampleIncident[]>(() => {
   const live = (postsQuery.data.value ?? [])
+    .filter((post) => locality.value === "all" || post.localitySlugs?.includes(locality.value))
     .map(toIncident)
-    .filter((incident) => isInPoland(incident.coordinates.lat, incident.coordinates.lng));
+    .filter(
+      (incident) =>
+        Number.isFinite(incident.coordinates?.lat) &&
+        Number.isFinite(incident.coordinates?.lng) &&
+        isInPoland(incident.coordinates.lat, incident.coordinates.lng),
+    );
 
   if (live.length > 0) return live;
 

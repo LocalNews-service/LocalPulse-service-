@@ -17,6 +17,11 @@ export function fetchPosts(filter?: { category?: string; locality?: string }): P
   return request<Post[]>("/posts", { query: filter });
 }
 
+/** Every published article with coordinates, for the national map. */
+export function fetchMapPosts(): Promise<Post[]> {
+  return request<Post[]>("/posts/map");
+}
+
 export function fetchPost(slug: string): Promise<Post> {
   return request<Post>(`/posts/${encodeURIComponent(slug)}`);
 }

@@ -21,6 +21,7 @@ const badges = computed(() => ({
   pending: overview.value?.pending ?? 0,
   classifiedsPending: (overview.value as { classifiedsPending?: number } | undefined)?.classifiedsPending ?? 0,
   businessPending: (overview.value as { businessPending?: number } | undefined)?.businessPending ?? 0,
+  aggregated: (overview.value as { aggregatedPending?: number } | undefined)?.aggregatedPending ?? 0,
 }));
 </script>
 
@@ -32,7 +33,7 @@ const badges = computed(() => ({
         base-path="/editor"
         :brand="{ title: 'Panorama', subtitle: 'Kraju', icon: FileText }"
         :badges="badges"
-        logout-redirect="/login?editor=1"
+        logout-redirect="/red"
       />
       <main class="flex-1 px-4 py-8 md:px-10">
         <p class="mb-4 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Panel redaktora</p>

@@ -50,6 +50,8 @@ const pl = {
     userLogin: "Logowanie użytkownika",
     userRegister: "Rejestracja użytkownika",
     editorLogin: "Logowanie redaktora",
+    editorRegister: "Rejestracja redaktora",
+    editorSection: "Dla redakcji",
     checkingAuth: "Sprawdzanie uprawnień…",
     accessDenied: "Brak dostępu",
     accessDeniedDesc:

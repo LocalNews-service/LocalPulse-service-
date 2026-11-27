@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
-import { ChevronDown, Menu, Radio, Search, X } from "lucide-vue-next";
+import { ChevronDown, Menu, Newspaper, Radio, Search, X } from "lucide-vue-next";
 import AppButton from "@/components/ui/AppButton.vue";
 import SearchDialog from "@/components/public/SearchDialog.vue";
 import UserMenu from "@/components/layout/UserMenu.vue";
@@ -195,6 +195,28 @@ function closeMenus(): void {
             >
               {{ pl.auth.userRegister }}
             </RouterLink>
+            <div class="-mx-1 my-1 h-px bg-border" />
+            <p class="px-2 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+              {{ pl.auth.editorSection }}
+            </p>
+            <RouterLink
+              to="/red"
+              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+              data-testid="header-editor-login"
+              @click="closeMenus"
+            >
+              <Newspaper class="h-4 w-4 text-muted-foreground" />
+              {{ pl.auth.editorLogin }}
+            </RouterLink>
+            <RouterLink
+              to="/red/rejestracja"
+              class="flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+              data-testid="header-editor-register"
+              @click="closeMenus"
+            >
+              <Newspaper class="h-4 w-4 text-muted-foreground" />
+              {{ pl.auth.editorRegister }}
+            </RouterLink>
           </div>
         </div>
 
@@ -244,6 +266,17 @@ function closeMenus(): void {
           </AppButton>
           <AppButton to="/login?mode=register" block variant="ghost" class="justify-start" @click="closeMenus">
             {{ pl.auth.userRegister }}
+          </AppButton>
+          <p class="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            {{ pl.auth.editorSection }}
+          </p>
+          <AppButton to="/red" block variant="ghost" class="justify-start" @click="closeMenus">
+            <Newspaper class="mr-2 h-4 w-4" />
+            {{ pl.auth.editorLogin }}
+          </AppButton>
+          <AppButton to="/red/rejestracja" block variant="ghost" class="justify-start" @click="closeMenus">
+            <Newspaper class="mr-2 h-4 w-4" />
+            {{ pl.auth.editorRegister }}
           </AppButton>
         </div>
       </div>
