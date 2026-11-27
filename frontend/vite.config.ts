@@ -1,8 +1,19 @@
-import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vitest/config";
 import vue from "@vitejs/plugin-vue";
+import { fileURLToPath, URL } from "node:url";
 
 const apiTarget = process.env.VITE_PROXY_TARGET ?? "http://127.0.0.1:8080";
+
+// The browser only ever talks to /api; the proxy drops the prefix, exactly like
+// the gateway does in Docker, so a local run and the image resolve the same
+// addresses (/api/auth/login -> /auth/login, /api/ads -> /ads).
+const apiProxy = {
+  "/api": {
+    target: apiTarget,
+    changeOrigin: true,
+    rewrite: (path: string) => path.replace(/^\/api/, ""),
+  },
+};
 
 export default defineConfig({
   plugins: [vue()],
@@ -14,12 +25,12 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    proxy: {
-      "/api": {
-        target: apiTarget,
-        changeOrigin: true,
-      },
-    },
+    proxy: apiProxy,
+  },
+  preview: {
+    port: 4173,
+    host: true,
+    proxy: apiProxy,
   },
   build: {
     outDir: "dist",

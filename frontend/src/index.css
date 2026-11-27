@@ -44,47 +44,63 @@
   --sidebar-ring: 217.2 91.2% 59.8%;
 }
 
-/* Warstwa publiczna (wszystko poza /user i /editor) — kolorystyka blue */
+/* Warstwa publiczna — paleta z logo: granat + czerwień (Panorama Kraju) */
 .public-site {
-  --background: 214 40% 97%;
-  --foreground: 222 47% 11%;
+  --background: 220 40% 98%;
+  --foreground: 222 45% 12%;
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
+  --card-foreground: 222 45% 12%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
-  --primary: 221 83% 40%;
+  --popover-foreground: 222 45% 12%;
+  --primary: 222 76% 26%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 214 45% 92%;
-  --secondary-foreground: 221 70% 32%;
-  --muted: 214 35% 93%;
-  --muted-foreground: 215 18% 42%;
-  --accent: 214 90% 92%;
-  --accent-foreground: 221 83% 35%;
-  --destructive: 0 72% 51%;
+  --secondary: 220 45% 94%;
+  --secondary-foreground: 222 70% 26%;
+  --muted: 220 30% 94%;
+  --muted-foreground: 220 12% 44%;
+  --accent: 0 70% 96%;
+  --accent-foreground: 0 72% 42%;
+  --destructive: 0 72% 45%;
   --destructive-foreground: 0 0% 100%;
-  --alert: 221 83% 42%;
+  --alert: 0 76% 45%;
   --alert-foreground: 0 0% 100%;
-  --urgent: 213 90% 48%;
+  --urgent: 0 76% 50%;
   --urgent-foreground: 0 0% 100%;
-  --success: 142 71% 40%;
+  --success: 160 70% 34%;
   --success-foreground: 0 0% 100%;
-  --live: 221 83% 42%;
+  --live: 0 76% 45%;
   --live-foreground: 0 0% 100%;
-  --border: 214 30% 88%;
-  --input: 214 30% 88%;
-  --ring: 221 83% 42%;
+  --border: 220 22% 89%;
+  --input: 220 22% 89%;
+  --ring: 222 76% 30%;
 }
 
 .public-site .public-header {
-  border-bottom-color: hsl(221 83% 42% / 0.12);
+  border-bottom-color: hsl(222 76% 26% / 0.12);
 }
 
 .public-site .public-ticker {
-  background: linear-gradient(
-    90deg,
-    hsl(221 83% 38%) 0%,
-    hsl(213 90% 48%) 100%
-  );
+  background: linear-gradient(90deg, hsl(222 76% 22%) 0%, hsl(0 76% 45%) 100%);
+}
+
+/* Banery: jedna paleta granat → czerwień, wspólna dla całego serwisu. */
+.brand-banner {
+  background:
+    radial-gradient(120% 140% at 100% 0%, hsl(0 76% 45% / 0.55) 0%, transparent 55%),
+    linear-gradient(135deg, hsl(222 78% 18%) 0%, hsl(222 76% 28%) 55%, hsl(222 70% 34%) 100%);
+  color: #ffffff;
+}
+
+.brand-banner .brand-banner-title {
+  color: #ffffff;
+}
+
+.brand-banner .brand-banner-text {
+  color: rgb(255 255 255 / 0.78);
+}
+
+.brand-banner-accent {
+  background: linear-gradient(90deg, hsl(0 76% 48%) 0%, hsl(0 84% 58%) 100%);
 }
 
 .dark {
