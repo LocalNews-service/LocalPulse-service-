@@ -1,0 +1,11 @@
+{
+  "name": "Panorama Kraju",
+  "short_name": "Panorama Kraju",
+  "description": "Wiadomości, ogłoszenia i firmy z całej Polski",
+  "lang": "pl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fc",
+  "theme_color": "#0f2c74",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

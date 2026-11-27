@@ -4,6 +4,7 @@ import { ArrowLeft, Compass, Home } from "lucide-vue-next";
 import AppButton from "@/components/ui/AppButton.vue";
 import { useSeo } from "@/composables/useSeo";
 import pl from "@/i18n/pl";
+import BrandMark from "@/components/brand/BrandMark.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -16,15 +17,15 @@ useSeo({
 </script>
 
 <template>
-  <div class="relative flex min-h-[80vh] items-center justify-center overflow-hidden bg-primary px-6">
-    <div class="absolute inset-0 bg-gradient-to-b from-slate-900/60 via-primary/80 to-primary" />
+  <div class="brand-banner relative flex min-h-[80vh] items-center justify-center overflow-hidden px-6">
+    <div class="absolute inset-0 bg-black/20" />
     <div class="pointer-events-none absolute select-none text-[140px] font-black text-white/5 md:text-[280px]">
       404
     </div>
 
     <div class="relative z-10 mx-auto max-w-xl text-center">
       <RouterLink to="/" class="mb-10 inline-flex items-center gap-3">
-        <div class="h-10 w-10 rounded-full bg-white/20 ring-2 ring-white/40" />
+        <BrandMark size="lg" tone="light" />
         <span class="text-2xl font-black tracking-tight text-white">
           {{ pl.branding.logoPrefix }}<span class="text-white/70">{{ pl.branding.logoSuffix }}</span>
         </span>

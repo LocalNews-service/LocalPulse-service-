@@ -1,14 +1,17 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /user
+Disallow: /editor
+Disallow: /red
+
 User-agent: Googlebot
 Allow: /
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /api/
 
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
-User-agent: *
-Allow: /
+Sitemap: https://panoramakraju.pl/sitemap.xml
+Host: https://panoramakraju.pl
