@@ -81,8 +81,10 @@ func (h *Handlers) Unsubscribe(w http.ResponseWriter, r *http.Request) error {
 	var payload struct {
 		Endpoint string `json:"endpoint"`
 	}
-	if err := httpx.DecodeJSON(r, &payload); err != nil {
-		return err
+	if r.ContentLength != 0 {
+		if err := httpx.DecodeJSON(r, &payload); err != nil {
+			return err
+		}
 	}
 
 	err := h.subscriptions.Unsubscribe(r.Context(), principal.UserID, strings.TrimSpace(payload.Endpoint))

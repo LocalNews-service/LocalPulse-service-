@@ -2,12 +2,14 @@ package feedsvc
 
 import (
 	"encoding/xml"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/localpulse/service/internal/config"
+	"github.com/localpulse/service/internal/httpx"
 	"github.com/localpulse/service/internal/repo"
 )
 
@@ -22,11 +24,16 @@ const (
 // crawler reads today's articles instead of a file committed last month.
 type Handlers struct {
 	content *repo.Feed
+	series  *repo.Series
 	siteURL string
 }
 
-func NewHandlers(content *repo.Feed, cfg config.Config) *Handlers {
-	return &Handlers{content: content, siteURL: strings.TrimSuffix(valueOr(cfg.PublicSiteURL, "https://panoramakraju.pl"), "/")}
+func NewHandlers(content *repo.Feed, series *repo.Series, cfg config.Config) *Handlers {
+	return &Handlers{
+		content: content,
+		series:  series,
+		siteURL: strings.TrimSuffix(valueOr(cfg.PublicSiteURL, "https://panoramakraju.pl"), "/"),
+	}
 }
 
 type rssDocument struct {
@@ -216,6 +223,97 @@ func (h *Handlers) OffersRSS(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+type podcastDocument struct {
+	XMLName xml.Name      `xml:"rss"`
+	Version string        `xml:"version,attr"`
+	Xmlns   string        `xml:"xmlns:itunes,attr"`
+	Channel podcastChannel `xml:"channel"`
+}
+
+type podcastChannel struct {
+	Title       string        `xml:"title"`
+	Link        string        `xml:"link"`
+	Description string        `xml:"description"`
+	Language    string        `xml:"language"`
+	Image       podcastImage  `xml:"itunes:image"`
+	Author      string        `xml:"itunes:author"`
+	Category    string        `xml:"itunes:category>itunes:category,attr"`
+	Items       []podcastItem `xml:"item"`
+}
+
+type podcastImage struct {
+	Href string `xml:"href,attr"`
+}
+
+type podcastItem struct {
+	Title       string      `xml:"title"`
+	Description string      `xml:"description"`
+	PubDate     string      `xml:"pubDate"`
+	GUID        string      `xml:"guid"`
+	Duration    int         `xml:"itunes:duration,omitempty"`
+	Enclosure   rssEnclosure `xml:"enclosure"`
+}
+
+// SeriesRSS is the podcast feed a reader pastes into their podcast app: one
+// episode per item, with the audio as the enclosure.
+func (h *Handlers) SeriesRSS(w http.ResponseWriter, r *http.Request) error {
+	slug := strings.TrimSpace(httpx.PathParam(r, "slug"))
+	item, err := h.series.BySlug(r.Context(), slug, "")
+	if errors.Is(err, repo.ErrSeriesNotFound) {
+		return httpx.NotFound("Nie znaleziono programu")
+	}
+	if err != nil {
+		return err
+	}
+
+	link := h.siteURL + "/programy/" + item.Slug
+	channel := podcastChannel{
+		Title:       item.Title,
+		Link:        link,
+		Description: item.Description,
+		Language:    "pl-PL",
+		Author:      "Redakcja Panoramy Kraju",
+		Image:       podcastImage{Href: valueOr(deref(item.CoverURL), h.siteURL+"/logo-512.png")},
+		Category:    "News",
+		Items:       make([]podcastItem, 0, len(item.Episodes)),
+	}
+	for _, episode := range item.Episodes {
+		channel.Items = append(channel.Items, podcastItem{
+			Title:       episode.Title,
+			Description: episode.Summary,
+			PubDate:     episode.PublishedAt.UTC().Format(time.RFC1123Z),
+			GUID:        h.siteURL + "/artykuly/" + episode.Slug,
+			Duration:    episode.MediaDuration,
+			Enclosure: rssEnclosure{
+				URL:    episode.MediaURL,
+				Type:   enclosureType(string(episode.MediaKind), episode.MediaURL),
+				Length: "0",
+			},
+		})
+	}
+
+	writeXML(w, rssContentType, podcastDocument{Version: "2.0", Xmlns: "http://www.itunes.com/dtds/podcast-1.0.dtd", Channel: channel})
+	return nil
+}
+
+func enclosureType(kind, url string) string {
+	switch {
+	case kind == "VIDEO":
+		return "video/mp4"
+	case strings.HasSuffix(url, ".m4a"):
+		return "audio/mp4"
+	default:
+		return "audio/mpeg"
+	}
+}
+
+func deref(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
 // Sitemap is built from the database: articles, offers, businesses, authors and
 // topics, each with its own last modification.
 func (h *Handlers) Sitemap(w http.ResponseWriter, r *http.Request) error {
@@ -280,6 +378,8 @@ var staticPages = []staticPage{
 	{"/ads", "hourly", "0.9"},
 	{"/katalog-firm", "daily", "0.8"},
 	{"/wydarzenia", "daily", "0.7"},
+	{"/programy", "daily", "0.7"},
+	{"/wideo", "daily", "0.7"},
 	{"/mapa", "hourly", "0.7"},
 	{"/categories", "weekly", "0.6"},
 	{"/o-nas", "monthly", "0.4"},

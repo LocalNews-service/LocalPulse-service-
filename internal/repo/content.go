@@ -23,7 +23,8 @@ const postSelect = `
 		p.severity::text, p.location, p.lat, p.lng, p."publishedAt",
 		COALESCE(p."imageUrl", ''), p."isBreaking", p."isLive", p.views,
 		(SELECT count(*) FROM "PostComment" pc WHERE pc."postId" = p.id),
-		COALESCE(u.name, 'Redakcja')
+		COALESCE(u.name, 'Redakcja'), COALESCE(p."mediaUrl", ''), COALESCE(p."mediaKind"::text, ''),
+		COALESCE(p."mediaDuration", 0)
 	FROM "Post" p
 	JOIN "Category" c ON c.id = p."categoryId"
 	LEFT JOIN "User" u ON u.id = p."authorId"`
@@ -151,6 +152,7 @@ func (r *Content) scanPosts(ctx context.Context, query string, args ...any) ([]m
 			&post.Category, &post.CategorySlug, &post.Severity, &post.Location,
 			&post.Coordinates.Lat, &post.Coordinates.Lng, &post.Timestamp,
 			&post.ImageURL, &post.IsBreaking, &post.IsLive, &post.Views, &post.Comments, &author,
+			&post.MediaURL, &post.MediaKind, &post.MediaDuration,
 		); err != nil {
 			return nil, err
 		}

@@ -89,10 +89,10 @@ func (h *Handlers) Feed(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
-		"categories":   h.labels(r, categories),
+		"categories":    h.labels(r, categories),
 		"categorySlugs": categories,
-		"data":       posts,
-		"personalized": len(categories) > 0,
+		"data":          posts,
+		"personalized":  len(categories) > 0,
 	})
 	return nil
 }

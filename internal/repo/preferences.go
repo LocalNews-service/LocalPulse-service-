@@ -9,7 +9,6 @@ import (
 )
 
 const (
-	preferenceBoost = 3
 	preferenceCap   = 20
 	preferenceLimit = 5
 )

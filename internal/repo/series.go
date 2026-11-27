@@ -87,10 +87,12 @@ func (r *Series) episodes(ctx context.Context, seriesID string) ([]model.SeriesE
 	episodes := make([]model.SeriesEpisode, 0, 24)
 	for rows.Next() {
 		var episode model.SeriesEpisode
+		var kind string
 		if err := rows.Scan(&episode.ID, &episode.Slug, &episode.Title, &episode.Summary,
-			&episode.MediaURL, &episode.MediaKind, &episode.MediaDuration, &episode.PublishedAt); err != nil {
+			&episode.MediaURL, &kind, &episode.MediaDuration, &episode.PublishedAt); err != nil {
 			return nil, err
 		}
+		episode.MediaKind = model.MediaKind(kind)
 		episodes = append(episodes, episode)
 	}
 	return episodes, rows.Err()
@@ -116,9 +118,11 @@ func (r *Series) Subscribe(ctx context.Context, seriesID, userID, email string) 
 	return r.subscribers(ctx, seriesID)
 }
 
-func (r *Series) Unsubscribe(ctx context.Context, seriesID, userID string) (int, error) {
+func (r *Series) Unsubscribe(ctx context.Context, seriesID, userID, email string) (int, error) {
 	_, err := r.pool.Exec(ctx, `
-		DELETE FROM "SeriesSubscription" WHERE "seriesId" = $1 AND "userId" = $2`, seriesID, userID)
+		DELETE FROM "SeriesSubscription"
+		WHERE "seriesId" = $1 AND ("userId" = NULLIF($2, '') OR email = NULLIF($3, ''))`,
+		seriesID, userID, email)
 	if err != nil {
 		return 0, err
 	}
@@ -148,8 +152,10 @@ type seriesScanner interface {
 func scanSeries(row seriesScanner) (model.Series, error) {
 	var item model.Series
 	var createdAt time.Time
-	err := row.Scan(&item.ID, &item.Slug, &item.Title, &item.Description, &item.Kind, &item.CoverURL,
+	var kind string
+	err := row.Scan(&item.ID, &item.Slug, &item.Title, &item.Description, &kind, &item.CoverURL,
 		&item.FeedURL, &item.IsActive, &createdAt, &item.EpisodeCount, &item.Subscribers, &item.Subscribed)
+	item.Kind = model.MediaKind(kind)
 	item.CreatedAt = createdAt.UTC()
 	return item, err
 }

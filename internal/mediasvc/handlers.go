@@ -51,6 +51,10 @@ type subscribeRequest struct {
 	Email string `json:"email"`
 }
 
+type unsubscribeRequest struct {
+	Email string `json:"email"`
+}
+
 func (h *Handlers) Subscribe(w http.ResponseWriter, r *http.Request) error {
 	principal, ok := auth.PrincipalFrom(r.Context())
 	if !ok {
@@ -58,8 +62,10 @@ func (h *Handlers) Subscribe(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	var payload subscribeRequest
-	if err := httpx.DecodeJSON(r, &payload); err != nil {
-		return err
+	if r.ContentLength != 0 {
+		if err := httpx.DecodeJSON(r, &payload); err != nil {
+			return err
+		}
 	}
 
 	seriesID, err := h.series.IDBySlug(r.Context(), httpx.PathParam(r, "slug"))
@@ -92,7 +98,14 @@ func (h *Handlers) Unsubscribe(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	total, err := h.series.Unsubscribe(r.Context(), seriesID, principal.UserID)
+	var payload unsubscribeRequest
+	if r.ContentLength != 0 {
+		if err := httpx.DecodeJSON(r, &payload); err != nil {
+			return err
+		}
+	}
+
+	total, err := h.series.Unsubscribe(r.Context(), seriesID, principal.UserID, repo.NormalizeEmail(payload.Email))
 	if err != nil {
 		return err
 	}

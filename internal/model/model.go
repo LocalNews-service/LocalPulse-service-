@@ -103,6 +103,9 @@ type Post struct {
 	Timeline     []TimelineEntry `json:"timeline"`
 	Author       PostAuthor      `json:"author"`
 	Tags         []Tag           `json:"tags"`
+	MediaURL     string          `json:"mediaUrl,omitempty"`
+	MediaKind    string          `json:"mediaKind,omitempty"`
+	MediaDuration int            `json:"mediaDuration,omitempty"`
 }
 
 type Submission struct {
