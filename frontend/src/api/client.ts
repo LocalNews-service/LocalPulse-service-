@@ -24,6 +24,7 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   query?: Record<string, unknown>;
   token?: string | null;
   timeoutMs?: number;
+  keepalive?: boolean;
 }
 
 function buildUrl(path: string, query?: Record<string, unknown>): string {

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
 import { getEditorLoginUrl, getLoginUrl, isCmsRoute, resolveLegacyCmsPath } from "@/lib/auth-redirects";
+import { readListState } from "@/lib/list-state";
 
 const UserLayout = () => import("@/components/cms/UserCmsLayout.vue");
 const EditorLayout = () => import("@/components/cms/EditorCmsLayout.vue");
@@ -18,6 +19,11 @@ const routes: RouteRecordRaw[] = [
       { path: "artykuly/:slug", name: "article", component: () => import("@/views/public/ArticleView.vue") },
       { path: "autor/:slug", name: "author", component: () => import("@/views/public/AuthorView.vue") },
       { path: "temat/:slug", name: "tag", component: () => import("@/views/public/TagView.vue") },
+      { path: "wideo", name: "video", component: () => import("@/views/public/SeriesView.vue") },
+      { path: "wideo/:slug", name: "video-detail", component: () => import("@/views/public/SeriesView.vue"), props: true },
+      { path: "programy", name: "series", component: () => import("@/views/public/SeriesView.vue") },
+      { path: "programy/:slug", name: "series-detail", component: () => import("@/views/public/SeriesView.vue"), props: true },
+      { path: "dla-ciebie", name: "for-you", component: () => import("@/views/public/ForYouView.vue") },
       {
         path: "newsletter/potwierdz",
         name: "newsletter-confirm",
@@ -211,9 +217,16 @@ const routes: RouteRecordRaw[] = [
 export const router = createRouter({
   history: createWebHistory(),
   routes,
-  scrollBehavior(to, _from, savedPosition) {
+  scrollBehavior(to, from, savedPosition) {
     if (savedPosition) return savedPosition;
     if (to.hash) return { el: to.hash, behavior: "smooth" };
+    if (to.name === "article" && from.fullPath) {
+      return { top: 0, behavior: "auto" };
+    }
+    if (from.name === "article" && to.fullPath) {
+      const state = readListState(to.fullPath);
+      if (state) return { top: state.scrollY, behavior: "auto" };
+    }
     return { top: 0 };
   },
 });

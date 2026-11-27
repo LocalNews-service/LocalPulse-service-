@@ -4,9 +4,9 @@ import { Cookie, Settings2, X } from "lucide-vue-next";
 import AppButton from "@/components/ui/AppButton.vue";
 import { COOKIE_PURPOSES, saveConsent, type ConsentPurposes } from "@/api/consent.api";
 import pl from "@/i18n/pl";
+import { visitorId } from "@/lib/visitor";
 
 const CONSENT_KEY = "lp_cookie_consent";
-const VISITOR_KEY = "lp_visitor_id";
 const POLICY_VERSION = "tcf-2025-01";
 const OPEN_EVENT = "lp:open-cookie-settings";
 
@@ -21,14 +21,6 @@ const allAccepted = computed(() => COOKIE_PURPOSES.every((purpose) => choices.va
 
 function allPurposes(granted: boolean): ConsentPurposes {
   return Object.fromEntries(COOKIE_PURPOSES.map((purpose) => [purpose.key, purpose.required || granted]));
-}
-
-function visitorId(): string {
-  const existing = localStorage.getItem(VISITOR_KEY);
-  if (existing) return existing;
-  const created = crypto.randomUUID();
-  localStorage.setItem(VISITOR_KEY, created);
-  return created;
 }
 
 function loadGoogleCmp(): void {

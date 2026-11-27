@@ -17,16 +17,31 @@ const route = useRoute();
 const mobileOpen = ref(false);
 const searchOpen = ref(false);
 const loginMenuOpen = ref(false);
+const compact = ref(false);
+const moreOpen = ref(false);
 
+// Seven items at most; everything else lives under "Więcej".
 const navItems = computed(() => [
   { path: "/", label: "Wiadomości" },
   { path: "/ads", label: "Ogłoszenia" },
   { path: "/katalog-firm", label: "Firmy" },
   { path: "/wydarzenia", label: "Wydarzenia" },
   { path: "/mapa", label: "Mapa" },
-  { path: "/sekcje", label: "Więcej" },
+  { path: "/wideo", label: "Wideo" },
   ...(auth.isAdmin ? [{ path: "/editor", label: pl.nav.admin }] : []),
 ]);
+
+const moreItems = computed(() => [
+  { path: "/programy", label: "Programy" },
+  { path: "/dla-ciebie", label: "Dla Ciebie" },
+  { path: "/sekcje", label: "Wszystkie sekcje" },
+  { path: "/o-nas", label: "O nas" },
+  { path: "/kontakt", label: "Kontakt" },
+]);
+
+function onScroll(): void {
+  compact.value = window.scrollY > 48;
+}
 
 function isActive(path: string): boolean {
   if (path === "/") return route.path === "/" || route.path.startsWith("/artykuly") || route.path.startsWith("/kategoria");
@@ -42,12 +57,20 @@ function onShortcut(event: KeyboardEvent): void {
   }
 }
 
-onMounted(() => window.addEventListener("keydown", onShortcut));
-onBeforeUnmount(() => window.removeEventListener("keydown", onShortcut));
+onMounted(() => {
+  window.addEventListener("keydown", onShortcut);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+});
+onBeforeUnmount(() => {
+  window.removeEventListener("keydown", onShortcut);
+  window.removeEventListener("scroll", onScroll);
+});
 
 function closeMenus(): void {
   mobileOpen.value = false;
   loginMenuOpen.value = false;
+  moreOpen.value = false;
 }
 </script>
 
@@ -65,7 +88,11 @@ function closeMenus(): void {
       </div>
     </div>
 
-    <div class="container flex h-14 items-center justify-between">
+    <div
+      class="container flex items-center justify-between transition-[height] duration-200"
+      :class="compact ? 'h-12' : 'h-[60px]'"
+      data-testid="site-header-bar"
+    >
       <RouterLink to="/" class="flex items-center gap-2" data-testid="brand-link">
         <BrandMark />
         <span class="text-xl font-black tracking-tight">
@@ -84,6 +111,34 @@ function closeMenus(): void {
         >
           {{ item.label }}
         </AppButton>
+
+        <div class="relative">
+          <AppButton
+            size="sm"
+            variant="ghost"
+            class="text-sm font-medium"
+            :aria-expanded="moreOpen"
+            aria-haspopup="true"
+            @click="moreOpen = !moreOpen"
+          >
+            Więcej
+            <ChevronDown class="h-4 w-4" />
+          </AppButton>
+          <div
+            v-if="moreOpen"
+            class="absolute right-0 z-50 mt-2 w-52 rounded-xl border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            <RouterLink
+              v-for="item in moreItems"
+              :key="item.path"
+              :to="item.path"
+              class="block rounded-lg px-3 py-2 text-sm hover:bg-accent"
+              @click="closeMenus"
+            >
+              {{ item.label }}
+            </RouterLink>
+          </div>
+        </div>
       </nav>
 
       <div class="flex items-center gap-2">
@@ -160,6 +215,17 @@ function closeMenus(): void {
       <div class="container flex flex-col gap-1 py-2">
         <AppButton
           v-for="item in navItems"
+          :key="item.path"
+          :to="item.path"
+          block
+          class="justify-start"
+          :variant="isActive(item.path) ? 'default' : 'ghost'"
+          @click="closeMenus"
+        >
+          {{ item.label }}
+        </AppButton>
+        <AppButton
+          v-for="item in moreItems"
           :key="item.path"
           :to="item.path"
           block
