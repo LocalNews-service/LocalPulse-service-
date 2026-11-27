@@ -17,6 +17,7 @@ const routes: RouteRecordRaw[] = [
       { path: "categories", name: "categories", component: () => import("@/views/public/CategoriesView.vue") },
       { path: "sekcje", name: "sections", component: () => import("@/views/public/PortalSectionsView.vue") },
       { path: "artykuly/:slug", name: "article", component: () => import("@/views/public/ArticleView.vue") },
+      { path: "szukaj", name: "search", component: () => import("@/views/public/SearchResultsView.vue") },
       { path: "mapa", name: "map", component: () => import("@/views/public/MapView.vue") },
       { path: "o-nas", name: "about", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "o-nas" } },
       { path: "redakcja", name: "editorial", component: () => import("@/views/info/InfoView.vue"), props: { pageKey: "redakcja" } },

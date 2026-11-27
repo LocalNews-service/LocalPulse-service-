@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import { ChevronDown, Menu, Radio, Search, X } from "lucide-vue-next";
 import AppButton from "@/components/ui/AppButton.vue";
@@ -18,17 +18,31 @@ const searchOpen = ref(false);
 const loginMenuOpen = ref(false);
 
 const navItems = computed(() => [
-  { path: "/", label: pl.nav.home },
-  { path: "/sekcje", label: pl.nav.sections },
-  { path: "/categories", label: pl.nav.category },
+  { path: "/", label: "Wiadomości" },
   { path: "/ads", label: "Ogłoszenia" },
-  { path: "/mapa", label: pl.nav.map },
+  { path: "/katalog-firm", label: "Firmy" },
+  { path: "/wydarzenia", label: "Wydarzenia" },
+  { path: "/mapa", label: "Mapa" },
+  { path: "/sekcje", label: "Więcej" },
   ...(auth.isAdmin ? [{ path: "/editor", label: pl.nav.admin }] : []),
 ]);
 
 function isActive(path: string): boolean {
-  return route.path === path;
+  if (path === "/") return route.path === "/" || route.path.startsWith("/artykuly") || route.path.startsWith("/kategoria");
+  return route.path === path || route.path.startsWith(`${path}/`);
 }
+
+function onShortcut(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement | null;
+  const typing = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable;
+  if (event.key === "/" && !typing) {
+    event.preventDefault();
+    searchOpen.value = true;
+  }
+}
+
+onMounted(() => window.addEventListener("keydown", onShortcut));
+onBeforeUnmount(() => window.removeEventListener("keydown", onShortcut));
 
 function closeMenus(): void {
   mobileOpen.value = false;
@@ -72,10 +86,22 @@ function closeMenus(): void {
       </nav>
 
       <div class="flex items-center gap-2">
+        <button
+          type="button"
+          class="hidden h-9 w-56 items-center gap-2 rounded-xl border bg-background px-3 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground lg:flex"
+          :aria-label="pl.search.title"
+          data-testid="search-open-desktop"
+          @click="searchOpen = true"
+        >
+          <Search class="h-4 w-4" />
+          <span class="flex-1 text-left">Szukaj w serwisie…</span>
+          <kbd class="rounded border bg-muted px-1.5 py-0.5 text-[10px] font-semibold">/</kbd>
+        </button>
+
         <AppButton
           variant="ghost"
           size="icon"
-          class="h-9 w-9"
+          class="h-9 w-9 lg:hidden"
           :aria-label="pl.search.title"
           data-testid="search-open"
           @click="searchOpen = true"
