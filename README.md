@@ -11,11 +11,12 @@ Portal LocalPulse: brama API, cztery usługi domenowe i aplikacja frontendowa, u
 | `content-service` | artykuły, kategorie, miejscowości, portal, chatbot | wewnętrzny `8080` |
 | `moderation-service` | zgłoszenia, ogłoszenia, wizytówki, powiadomienia, publikacja | wewnętrzny `8080` |
 | `marketplace-service` | ogłoszenia lokalne, wiadomości, opinie, zgłoszenia naruszeń | wewnętrzny `8080` |
-| `frontend` | aplikacja Vue budowana przez Vite, serwowana przez Nginx | `3000` (publiczny) |
+| `frontend` | aplikacja Vue budowana przez Vite; build trafia do obrazu bramy | `8080` (wspólnie z bramą) |
 
-Frontend w obrazie to statyczny build (`npm run build`) serwowany przez Nginx.
-Nginx proxuje `/api/*` do bramy (`http://gateway:8080/`), więc przeglądarka
-rozmawia wyłącznie z jednym adresem: `http://localhost:3000/api`.
+Frontend w obrazie to statyczny build (`npm run build`) wgrany do obrazu bramy:
+brama serwuje pliki (`STATIC_DIR`) i API pod tym samym adresem, więc przeglądarka
+rozmawia wyłącznie z `http://localhost:8080` (`/login`, `/register`, `/ads`,
+a wywołania API idą na `/api/*`).
 
 Każda usługa to osobny binariusz w `cmd/<nazwa>`; wspólny kod żyje w `internal/`.
 
@@ -29,10 +30,14 @@ Każda usługa to osobny binariusz w `cmd/<nazwa>`; wspólny kod żyje w `intern
 ```sh
 cp .env.example .env
 docker compose up -d --build
-curl http://localhost:8080/health          # brama
-curl http://localhost:3000/api/health      # to samo przez Nginx
-open http://localhost:3000                 # aplikacja
+open http://localhost:8080/login      # logowanie
+open http://localhost:8080/ads        # marketplace
+curl http://localhost:8080/health
 ```
+
+Cała aplikacja (frontend + API) działa pod jednym adresem: brama serwuje
+zbudowany frontend (`STATIC_DIR=/app/public`) i przepisuje `/api/*` do usług.
+Szczegóły adresów: [`docs/RUN.md`](docs/RUN.md).
 
 Migracje SQL z `db/migrations` są aplikowane automatycznie przy starcie każdej usługi
 (zmienna `MIGRATIONS_DIR`).
@@ -42,12 +47,16 @@ Migracje SQL z `db/migrations` są aplikowane automatycznie przy starcie każdej
 ```sh
 export DATABASE_URL="postgres://localpulse:localpulse@localhost:5432/localpulse?sslmode=disable"
 make build
+make web-build
 ./bin/auth-service &
 ./bin/content-service &
 ./bin/moderation-service &
 ./bin/marketplace-service &
-./bin/gateway
+HTTP_ADDR=:8080 STATIC_DIR=frontend/dist ./bin/gateway
 ```
+
+`cd frontend && npm run dev` uruchamia sam frontend na porcie 5173 z proxy `/api`
+do bramy.
 
 ## Endpointy
 
@@ -55,17 +64,31 @@ Publiczne przez bramę: `/auth/*`, `/categories`, `/localities`, `/posts`, `/inc
 `/portal/*`, `/pages/*`, `/chatbot`, `/marketplace/*`, `/classifieds`, `/businesses`.
 
 Aliasy giełdy lokalnej: `/ads` → `/marketplace/ads`, `/favorites` → `/marketplace/favorites`,
-`/messages` → `/marketplace/messages`.
+`/messages` → `/marketplace/messages`. Każdy z nich działa też pod `/api/...` (tak
+wywołuje je frontend) i bez prefiksu.
 
 Wymagają sesji: `/submissions/*`, `/notifications/*`, `/ads/*` (zapis), `/favorites`, `/messages`,
 `/editor/*` (dodatkowo rola redaktora).
 
+### Strony aplikacji
+
+| Adres | Widok |
+| --- | --- |
+| `/login` | logowanie |
+| `/register` | rejestracja (alias `/rejestracja`) |
+| `/ads`, `/ads/new`, `/ads/{id}`, `/ads/{id}/edit` | marketplace |
+| `/messages/{userId}`, `/favorites` | wiadomości i obserwowane |
+| `/user`, `/editor` | panel użytkownika i redakcji |
+
+Nieznana ścieżka aplikacji zwraca `index.html`, więc deep linki działają po odświeżeniu.
+
 ### Sesja w ciasteczku
 
 `POST /auth/login` i `POST /auth/register` ustawiają ciasteczko `lp_session`
-(HttpOnly, SameSite=Lax, TTL z `SESSION_TTL`), a `POST /auth/logout` je czyści.
-Brama akceptuje sesję zarówno z ciasteczka, jak i z nagłówka `Authorization: Bearer`,
-a do usług wewnętrznych przekazuje tożsamość w `X-User-Id` i `X-User-Role`.
+(HttpOnly, SameSite=Lax, TTL z `SESSION_TTL`), a `POST /auth/logout` je czyści
+(także wtedy, gdy sesja już wygasła). Brama akceptuje sesję zarówno z ciasteczka,
+jak i z nagłówka `Authorization: Bearer`, a do usług wewnętrznych przekazuje
+tożsamość w `X-User-Id` i `X-User-Role`.
 `GET /auth/session` zwraca dane zalogowanego użytkownika na podstawie ciasteczka.
 
 ## Zmienne środowiskowe
@@ -84,6 +107,8 @@ a do usług wewnętrznych przekazuje tożsamość w `X-User-Id` i `X-User-Role`.
 | `CONTENT_SERVICE_URL` | `http://127.0.0.1:8082` | adres usługi treści dla bramy |
 | `MODERATION_SERVICE_URL` | `http://127.0.0.1:8083` | adres usługi moderacji dla bramy |
 | `MARKETPLACE_SERVICE_URL` | `http://127.0.0.1:8084` | adres usługi marketplace dla bramy |
+| `STATIC_DIR` | pusty | katalog zbudowanego frontendu; gdy ustawiony, brama serwuje SPA |
+| `SEED_DATA` | `false` | dane startowe (kategorie, miejscowości, strony) |
 
 ## Struktura
 

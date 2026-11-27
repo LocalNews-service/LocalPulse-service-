@@ -1,3 +1,15 @@
+# LocalPulse — jeden obraz: brama Go serwuje zbudowany frontend i API.
+#
+# Adresy przeglądarki (port 8080):
+#   /                     strona główna portalu
+#   /login, /register     logowanie i rejestracja
+#   /ads, /ads/{id}       marketplace
+#   /api/*                to samo API, przez które rozmawia aplikacja Vue
+#   /health               stan bramy
+#
+# Hasła w tym pliku są domyślne i przeznaczone do pracy lokalnej. Na produkcji
+# ustaw POSTGRES_PASSWORD i SESSION_COOKIE_SECURE=true w pliku .env.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -33,7 +45,7 @@ services:
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY:-}
       RECAPTCHA_MIN_SCORE: ${RECAPTCHA_MIN_SCORE:-0.5}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy
@@ -50,7 +62,7 @@ services:
     environment:
       HTTP_ADDR: ":8080"
       DATABASE_URL: ${DATABASE_URL:-postgres://localpulse:localpulse@postgres:5432/localpulse?sslmode=disable}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy
@@ -67,7 +79,7 @@ services:
     environment:
       HTTP_ADDR: ":8080"
       DATABASE_URL: ${DATABASE_URL:-postgres://localpulse:localpulse@postgres:5432/localpulse?sslmode=disable}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,7 +96,7 @@ services:
     environment:
       HTTP_ADDR: ":8080"
       DATABASE_URL: ${DATABASE_URL:-postgres://localpulse:localpulse@postgres:5432/localpulse?sslmode=disable}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy
@@ -105,7 +117,8 @@ services:
       CONTENT_SERVICE_URL: http://content-service:8080
       MODERATION_SERVICE_URL: http://moderation-service:8080
       MARKETPLACE_SERVICE_URL: http://marketplace-service:8080
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8080}
+      STATIC_DIR: /app/public
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     depends_on:
@@ -116,20 +129,6 @@ services:
       moderation-service:
         condition: service_healthy
       marketplace-service:
-        condition: service_healthy
-    networks:
-      - localpulse
-    restart: unless-stopped
-
-  frontend:
-    build:
-      context: .
-      dockerfile: frontend/Dockerfile
-    container_name: localpulse-frontend
-    ports:
-      - "${FRONTEND_PORT:-3000}:80"
-    depends_on:
-      gateway:
         condition: service_healthy
     networks:
       - localpulse
