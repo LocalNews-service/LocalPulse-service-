@@ -15,7 +15,7 @@ import (
 	"github.com/localpulse/service/internal/searchsvc"
 )
 
-var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages"}
+var contentEditorPrefixes = []string{"/editor/portal", "/editor/site-pages", "/editor/authors", "/editor/posts"}
 
 func main() {
 	cfg, err := config.Load("content-service")
@@ -29,7 +29,8 @@ func main() {
 	}
 	defer pool.Close()
 
-	handlers := contentsvc.NewHandlers(repo.NewContent(pool.Pool), repo.NewPortal(pool.Pool))
+	handlers := contentsvc.NewHandlers(repo.NewContent(pool.Pool), repo.NewPortal(pool.Pool),
+		repo.NewAuthor(pool.Pool), repo.NewTags(pool.Pool), repo.NewCommunity(pool.Pool))
 	chatbot := chatbotsvc.NewHandlers(repo.NewSubmissions(pool.Pool))
 	search := searchsvc.NewHandlers(repo.NewSearch(pool.Pool))
 
@@ -40,6 +41,13 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/posts", handlers.Posts)
 	mux.HandleFunc(http.MethodGet, "/posts/:slug", handlers.Post)
 	mux.HandleFunc(http.MethodGet, "/posts/:slug/related", handlers.Related)
+	mux.HandleFunc(http.MethodGet, "/posts/:slug/community", handlers.PostCommunity)
+	mux.HandleFunc(http.MethodPost, "/posts/:slug/comments", handlers.AddPostComment)
+	mux.HandleFunc(http.MethodPost, "/posts/:slug/reactions", handlers.ReactToPost)
+	mux.HandleFunc(http.MethodGet, "/posts/:slug/author", handlers.AuthorOfPost)
+	mux.HandleFunc(http.MethodGet, "/authors/:slug", handlers.Author)
+	mux.HandleFunc(http.MethodGet, "/tags", handlers.Tags)
+	mux.HandleFunc(http.MethodGet, "/tags/:slug", handlers.Tag)
 	mux.HandleFunc(http.MethodGet, "/incidents", handlers.Posts)
 	mux.HandleFunc(http.MethodGet, "/incidents/trending", handlers.Trending)
 	mux.HandleFunc(http.MethodGet, "/incidents/search", handlers.Search)
@@ -64,6 +72,8 @@ func main() {
 	editor.HandleFunc(http.MethodGet, "/site-pages", handlers.EditorSitePages)
 	editor.HandleFunc(http.MethodGet, "/site-pages/:slug", handlers.EditorSitePage)
 	editor.HandleFunc(http.MethodPut, "/site-pages/:slug", handlers.UpsertSitePage)
+	editor.HandleFunc(http.MethodPut, "/authors/me", handlers.UpsertAuthorProfile)
+	editor.HandleFunc(http.MethodPut, "/posts/:slug/tags", handlers.AttachTags)
 
 	editorHandler := authsvc.RequireTrustedEditor(httpx.NewPrefix("/editor", editor))
 	for _, prefix := range contentEditorPrefixes {
@@ -81,7 +91,8 @@ func main() {
 }
 
 // publicAliases are the content addresses the frontend calls without a session.
-var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages", "/chatbot", "/search"}
+var publicAliases = []string{"/categories", "/localities", "/posts", "/incidents", "/portal", "/pages",
+	"/chatbot", "/search", "/authors", "/tags"}
 
 // mountAPIAliases mounts the public content addresses under /api, where the
 // browser proxy sends them. The session header still reaches the handlers, so

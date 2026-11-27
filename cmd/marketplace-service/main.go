@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
@@ -38,7 +39,8 @@ func main() {
 	defer pool.Close()
 
 	ads := marketplacerepo.New(pool.Pool)
-	handlers := marketplacesvc.NewHandlers(ads, repo.NewNotifier(pool.Pool), repo.NewWorkflow(pool.Pool))
+	handlers := marketplacesvc.NewHandlers(ads, repo.NewNotifier(pool.Pool), repo.NewWorkflow(pool.Pool),
+		repo.NewCommunity(pool.Pool), repo.NewSavedSearches(pool.Pool))
 
 	user := httpx.NewMux()
 	user.HandleFunc(http.MethodGet, "/marketplace/ads/mine", handlers.MyAds)
@@ -51,6 +53,11 @@ func main() {
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/favorite", handlers.ToggleFavorite)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reactions", handlers.React)
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/comments", handlers.AddComment)
+	user.HandleFunc(http.MethodGet, "/marketplace/saved-searches", handlers.SavedSearches)
+	user.HandleFunc(http.MethodPost, "/marketplace/saved-searches", handlers.CreateSavedSearch)
+	user.HandleFunc(http.MethodPatch, "/marketplace/saved-searches/:id", handlers.UpdateSavedSearch)
+	user.HandleFunc(http.MethodDelete, "/marketplace/saved-searches/:id", handlers.DeleteSavedSearch)
+	user.HandleFunc(http.MethodGet, "/marketplace/saved-searches/:id/matches", handlers.SavedSearchMatches)
 	user.HandleFunc(http.MethodGet, "/marketplace/favorites", handlers.Favorites)
 	user.HandleFunc(http.MethodGet, "/marketplace/messages/conversations", handlers.Conversations)
 	user.HandleFunc(http.MethodGet, "/marketplace/messages/:userId", handlers.MessagesWith)
@@ -60,6 +67,9 @@ func main() {
 	user.HandleFunc(http.MethodPost, "/marketplace/ads/:id/reports", handlers.CreateReport)
 	user.HandleFunc(http.MethodPost, "/marketplace/follows/:userId", handlers.Follow)
 	user.HandleFunc(http.MethodDelete, "/marketplace/follows/:userId", handlers.Unfollow)
+
+	internal := httpx.NewMux()
+	internal.HandleFunc(http.MethodPost, "/saved-searches/notify", handlers.NotifySavedSearches)
 
 	editor := httpx.NewMux()
 	editor.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.Ads)
@@ -75,6 +85,7 @@ func main() {
 		mux.Handle(httpx.MethodAny, prefix+"/*", editorHandler)
 	}
 	mux.HandleFunc(http.MethodGet, "/health", app.Health(pool, cfg.ServiceName))
+	mux.Handle(httpx.MethodAny, "/internal/*", internal)
 
 	mux.HandleFunc(http.MethodGet, "/marketplace/categories", handlers.Categories)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads", handlers.PublicAds)
@@ -82,6 +93,8 @@ func main() {
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id", handlers.Ad)
 	mux.HandleFunc(http.MethodPost, "/marketplace/ads/:id/views", handlers.IncrementViews)
 	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id/comments", handlers.Comments)
+	mux.HandleFunc(http.MethodGet, "/marketplace/ads/facets", handlers.Facets)
+	mux.HandleFunc(http.MethodGet, "/marketplace/ads/:id/community", handlers.Community)
 	mux.HandleFunc(http.MethodGet, "/marketplace/reviews/seller/:id", handlers.SellerReviews)
 
 	userHandler := authsvc.RequireTrustedAuth(user)
@@ -93,12 +106,18 @@ func main() {
 	mux.Handle(httpx.MethodAny, "/marketplace/reviews", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/reports", userHandler)
 	mux.Handle(httpx.MethodAny, "/marketplace/follows/*", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/saved-searches", userHandler)
+	mux.Handle(httpx.MethodAny, "/marketplace/saved-searches/*", userHandler)
 
 	// The gateway rewrites /ads to /marketplace/ads and /messages to
 	// /marketplace/messages; the browser proxy calls /api/ads, so the same
 	// addresses are accepted here as well.
 	mountAliases(mux, "", mux)
 	mountAliases(mux, httpx.APIPrefix, mux)
+
+	ctx, stopNotifier := context.WithCancel(context.Background())
+	defer stopNotifier()
+	marketplacesvc.StartSavedSearchNotifier(ctx, marketplacesvc.NewSavedSearchesNotifier(handlers))
 
 	sessions := authsvc.NewService(repo.NewUsers(pool.Pool), repo.NewSessions(pool.Pool), cfg.SessionTTL)
 	trusted := authsvc.TrustedPrincipal(sessions)(mux)
