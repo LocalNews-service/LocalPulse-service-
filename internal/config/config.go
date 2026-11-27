@@ -27,6 +27,19 @@ type Config struct {
 	WriteTimeout   time.Duration
 	StaticDir      string
 	Seed           bool
+
+	PublicSiteURL   string
+	ResendAPIKey    string
+	NewsletterFromName  string
+	NewsletterFromEmail string
+	NewsletterConfirmPath string
+	NewsletterUnsubscribePath string
+	NewsletterRatePerHour int
+
+	SMTPHost     string
+	SMTPPort     int
+	SMTPUsername string
+	SMTPPassword string
 }
 
 const (
@@ -57,6 +70,19 @@ func Load(serviceName string) (Config, error) {
 		WriteTimeout:   envDuration("HTTP_WRITE_TIMEOUT", defaultWriteTimeout),
 		StaticDir:      env("STATIC_DIR", ""),
 		Seed:           envBool("SEED_DATA", false),
+
+		PublicSiteURL:             env("PUBLIC_SITE_URL", "https://panoramakraju.pl"),
+		ResendAPIKey:              env("RESEND_API_KEY", ""),
+		NewsletterFromName:        env("NEWSLETTER_FROM_NAME", "Panorama Kraju"),
+		NewsletterFromEmail:       env("NEWSLETTER_FROM_EMAIL", "newsletter@panoramakraju.pl"),
+		NewsletterConfirmPath:     env("NEWSLETTER_CONFIRM_PATH", "/newsletter/potwierdz"),
+		NewsletterUnsubscribePath: env("NEWSLETTER_UNSUBSCRIBE_PATH", "/newsletter/wypisz"),
+		NewsletterRatePerHour:     envInt("NEWSLETTER_RATE_PER_HOUR", 5),
+
+		SMTPHost:     env("SMTP_HOST", ""),
+		SMTPPort:     envInt("SMTP_PORT", 587),
+		SMTPUsername: env("SMTP_USERNAME", ""),
+		SMTPPassword: env("SMTP_PASSWORD", ""),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -88,6 +114,18 @@ func envDuration(key string, fallback time.Duration) time.Duration {
 		return fallback
 	}
 	parsed, err := time.ParseDuration(strings.TrimSpace(value))
+	if err != nil {
+		return fallback
+	}
+	return parsed
+}
+
+func envInt(key string, fallback int) int {
+	value, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	parsed, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil {
 		return fallback
 	}
