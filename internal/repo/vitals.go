@@ -96,3 +96,12 @@ func (r *Vitals) ByPath(ctx context.Context, metric string, limit int) ([]model.
 	}
 	return items, rows.Err()
 }
+
+// StartSession records a browser session once, so the error rate has a
+// denominator that does not depend on anybody opting into analytics.
+func (r *Vitals) StartSession(ctx context.Context, sessionID, deviceType string) error {
+	_, err := r.pool.Exec(ctx, `
+		INSERT INTO "SiteSession" (id, "deviceType") VALUES ($1, $2)
+		ON CONFLICT (id) DO NOTHING`, sessionID, deviceType)
+	return err
+}

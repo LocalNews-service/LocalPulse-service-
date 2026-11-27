@@ -111,6 +111,27 @@ CREATE TABLE "WebVital" (
     CONSTRAINT "WebVital_pkey" PRIMARY KEY ("id")
 );
 
+CREATE TABLE "SiteSession" (
+    "id" TEXT NOT NULL,
+    "deviceType" TEXT NOT NULL DEFAULT 'desktop',
+    "startedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "SiteSession_pkey" PRIMARY KEY ("id")
+);
+
+CREATE TABLE "JsError" (
+    "id" TEXT NOT NULL,
+    "message" TEXT NOT NULL,
+    "source" TEXT NOT NULL DEFAULT '',
+    "stack" TEXT NOT NULL DEFAULT '',
+    "path" TEXT NOT NULL DEFAULT '/',
+    "deviceType" TEXT NOT NULL DEFAULT 'desktop',
+    "sessionId" TEXT NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "JsError_pkey" PRIMARY KEY ("id")
+);
+
 -- CreateIndex
 CREATE UNIQUE INDEX "Series_slug_key" ON "Series"("slug");
 CREATE UNIQUE INDEX "SeriesSubscription_series_user_key" ON "SeriesSubscription"("seriesId", "userId");
@@ -123,6 +144,8 @@ CREATE UNIQUE INDEX "AbExperiment_key_key" ON "AbExperiment"("key");
 CREATE UNIQUE INDEX "AbAssignment_experiment_visitor_key" ON "AbAssignment"("experimentId", "visitorId");
 CREATE INDEX "AbEvent_experiment_variant_idx" ON "AbEvent"("experimentId", "variant");
 CREATE INDEX "WebVital_metric_created_idx" ON "WebVital"("metric", "createdAt");
+CREATE INDEX "SiteSession_started_idx" ON "SiteSession"("startedAt");
+CREATE INDEX "JsError_session_created_idx" ON "JsError"("sessionId", "createdAt");
 CREATE INDEX "Post_series_idx" ON "Post"("seriesId");
 
 -- AddForeignKey

@@ -92,3 +92,19 @@ type AbResult struct {
 	Experiment AbExperiment    `json:"experiment"`
 	Variants   []AbVariantStats `json:"variants"`
 }
+
+type JsError struct {
+	Message    string `json:"message"`
+	Source     string `json:"source"`
+	Stack      string `json:"stack"`
+	Path       string `json:"path"`
+	DeviceType string `json:"deviceType"`
+	SessionID  string `json:"sessionId"`
+}
+
+type JsErrorRate struct {
+	Sessions      int     `json:"sessions"`
+	ErrorSessions int     `json:"errorSessions"`
+	Rate          float64 `json:"rate"`
+	Window        string  `json:"window"`
+}
